@@ -24,12 +24,13 @@ const authRouter = require('./lib/router/authentication/authRouter.js');
 const purchaseRouter = require('./lib/router/purchase/purchaseRouter.js');
 const nineMobileRouter = require('./lib/router/ninemobile/nineMobileRouter.js');
 const walletRouter = require('./lib/router/wallet/walletRouter.js');
-const conplainsRouter = require('./lib/router/complain/complainRouter.js');
+const complainsRouter = require('./lib/router/complain/complainRouter.js');
 const notificationRouter = require('./lib/router/notification/notificationRouter.js');
 const masterWalletRouter = require('./lib/router/master-wallet/masterWalletRouter.js');
 const adminRouter = require('./lib/router/admin/adminRouter.js');
 const planRouter = require('./lib/router/plan/planRouter.js');
 const numberRouter = require('./lib/router/number/numberRouter.js');
+const rewardRouter = require('./lib/router/reward/rewardRouter.js');
 
 const { networkTimeout } = require('./lib/helper.js');
 const { initSocketServer } = require('./lib/socket/initSocketServer');
@@ -173,8 +174,8 @@ function logDevHealthcheckPushResult(source, result) {
 
 app.set('trust proxy', true);
 initSocketServer({ server, app, jwtSecret });
-if (typeof conplainsRouter.setIo === 'function') {
-  conplainsRouter.setIo(app.get('io'));
+if (typeof complainsRouter.setIo === 'function') {
+  complainsRouter.setIo(app.get('io'));
 }
 setPurchaseAutoRequeryNotificationSource({ app });
 
@@ -186,7 +187,7 @@ app.use(express.json({ verify: captureRawJsonBody }));
 app.use(express.urlencoded({ extended: true }));
 app.use(cors());
 
-app.use('/api/complains', conplainsRouter);
+app.use('/api/complains', complainsRouter);
 app.use('/api/notifications', notificationRouter);
 app.use('/api/authentication', authRouter);
 app.use('/api/purchase', purchaseRouter);
@@ -196,6 +197,7 @@ app.use('/api/master-wallet', masterWalletRouter);
 app.use('/api/admin', adminRouter);
 app.use('/api/plan', planRouter);
 app.use('/api/number', numberRouter);
+app.use('/api/reward', rewardRouter)
 
 app.use('/api/rewards', (_req, res) => {
   return res.status(410).json({
@@ -266,18 +268,18 @@ const startBackgroundJobs = () => {
   if (hasStartedBackgroundJobs) return;
   hasStartedBackgroundJobs = true;
 
-  if (typeof conplainsRouter.startListeningUnseenEmails === 'function') {
+  if (typeof complainsRouter.startListeningUnseenEmails === 'function') {
     void Promise.resolve(
-      conplainsRouter.startListeningUnseenEmails()
+      complainsRouter.startListeningUnseenEmails()
     ).catch((error) => {
       console.error('[Startup] IMAP listener failed to start:', error.message);
     });
   }
-  if (typeof conplainsRouter.processPendingReplyDigests === 'function') {
+  if (typeof complainsRouter.processPendingReplyDigests === 'function') {
     cron.schedule(
       '* * * * *',
       () => {
-        void conplainsRouter.processPendingReplyDigests('cron');
+        void complainsRouter.processPendingReplyDigests('cron');
       },
       { timezone: 'Africa/Lagos' }
     );
