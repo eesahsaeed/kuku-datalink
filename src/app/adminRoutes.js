@@ -4,6 +4,7 @@ import Dashboard from 'views/admin/Dashboard.js';
 import Plans from 'views/admin/plans-dashboard/Plans.js';
 import Complains from 'views/admin/Complains.js';
 import RoleManager from 'views/admin/UserManager.js';
+import RewardSetup from 'views/admin/RewardSetup.js';
 import Transactions from 'views/admin/Transactions.js';
 import Ticket from 'views/admin/Ticket.js';
 
@@ -34,6 +35,14 @@ var routes = [
     name: 'User Manager',
     icon: 'tim-icons icon-single-02',
     component: <RoleManager />,
+    layout: '/admin',
+    requiresPrimaryAdmin: true,
+  },
+  {
+    path: '/reward-setup',
+    name: 'Reward Setup',
+    icon: 'tim-icons icon-gift-2',
+    component: <RewardSetup />,
     layout: '/admin',
     requiresPrimaryAdmin: true,
   },

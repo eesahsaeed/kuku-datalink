@@ -1,7 +1,6 @@
 const path = require('path');
 require('dotenv').config();
 
-const DEFAULT_JWT_SECRET = 'kukudata-secret';
 const ensureJwtSecret = () => {
   const configuredSecret = String(process.env.JWT_SECRET || '').trim();
 
@@ -9,9 +8,7 @@ const ensureJwtSecret = () => {
     return configuredSecret;
   }
 
-  process.env.JWT_SECRET = DEFAULT_JWT_SECRET;
-  console.warn('[Startup] JWT_SECRET is not configured. Using fallback secret.');
-  return DEFAULT_JWT_SECRET;
+  throw new Error('JWT_SECRET must be configured in the environment before starting the server.');
 };
 
 const jwtSecret = ensureJwtSecret();

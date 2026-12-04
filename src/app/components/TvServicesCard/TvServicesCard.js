@@ -458,7 +458,7 @@ function TvServicesCard({ provider, onActivateView }) {
         <ModalHeader toggle={toggleModal}>
           <div className="d-flex align-items-center">
             <img
-              src={provider.provider_image_url}
+              src={provider.provider_image_url.toLowerCase()}
               alt={provider.provider_name}
               style={{ width: '60px', marginRight: '15px' }}
             />

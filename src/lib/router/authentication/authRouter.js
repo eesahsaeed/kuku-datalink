@@ -495,6 +495,81 @@ router.get('/me', authMiddleware, async (req, res) => {
   }
 });
 
+router.patch('/onboarding/:page', authMiddleware, async (req, res) => {
+  const onboardingVersions = {
+    home: 2,
+    wallet: 1,
+    rewards: 1,
+    profile: 1,
+    transactions: 1,
+    'buy-data': 1,
+  };
+  const allowedPages = new Set([
+    'home',
+    'wallet',
+    'rewards',
+    'profile',
+    'transactions',
+    'beneficiaries',
+    'buy-data',
+    'buy-airtime',
+    'buy-tv',
+    'buy-electricity',
+    'internet',
+    'development',
+    'services',
+    'explore',
+    'support',
+    'support-ticket',
+    'new-support',
+  ]);
+  const page = String(req.params.page || '').trim().toLowerCase();
+
+  if (!allowedPages.has(page)) {
+    return res.status(400).json({
+      success: false,
+      message: 'Invalid onboarding page',
+    });
+  }
+
+  try {
+    const update = {
+      $addToSet: { 'onboarding.completedRoutes': page },
+    };
+    if (onboardingVersions[page]) {
+      const versionField = page === 'buy-data' ? 'buyDataVersion' : `${page}Version`;
+      update.$set = {
+        ...(page in onboardingVersions && !page.includes('-')
+          ? { [`onboarding.${page}`]: true }
+          : {}),
+        [`onboarding.${versionField}`]: onboardingVersions[page],
+      };
+    }
+
+    const user = await User.findByIdAndUpdate(
+      req.user.id,
+      update,
+      { new: true, runValidators: true },
+    );
+
+    if (!user) {
+      return res.status(404).json({ success: false, message: 'User not found' });
+    }
+
+    return res.status(200).json({
+      success: true,
+      message: 'Onboarding completed',
+      user: toSafeUserPayload(user),
+    });
+  } catch (error) {
+    console.error('Onboarding update error:', error);
+    return res.status(500).json({
+      success: false,
+      message: 'Unable to save onboarding progress',
+    });
+  }
+});
+
 router.get('/user/:id', async (req, res) => {
   try {
     const user = await User.findById(req.params.id).select(
@@ -537,10 +612,34 @@ router.patch(
         });
       }
 
+      const currentUser = await User.findById(userId).select(
+        'fullName phoneNumberBeneficiaries'
+      );
+      const currentPhoneBeneficiaries = Array.isArray(
+        currentUser?.phoneNumberBeneficiaries
+      )
+        ? currentUser.phoneNumberBeneficiaries.filter(
+            (beneficiary) =>
+              String(beneficiary?.phoneNumber || '').trim() !==
+              normalizedPhoneNumber
+          )
+        : [];
+
       // We only care about the format (11 digits), not if someone else has it
       const updatedUser = await User.findByIdAndUpdate(
         userId,
-        { phoneNumber: normalizedPhoneNumber },
+        {
+          $set: {
+            phoneNumber: normalizedPhoneNumber,
+            phoneNumberBeneficiaries: [
+              {
+                phoneNumber: normalizedPhoneNumber,
+                name: String(currentUser?.fullName || '').trim(),
+              },
+              ...currentPhoneBeneficiaries,
+            ],
+          },
+        },
         {
           returnDocument: 'after',
           runValidators: true,
@@ -749,6 +848,9 @@ router.post(
         fullName: fullName.trim(),
         emailAddress: emailAddress.toLowerCase().trim(),
         phoneNumber: normalizedPhoneNumber || null,
+        phoneNumberBeneficiaries: normalizedPhoneNumber
+          ? [{ phoneNumber: normalizedPhoneNumber, name: fullName.trim() }]
+          : [],
         password: hashedPassword,
         authType: 'email', // important for login differentiation
         ...buildEmailVerificationFields(),

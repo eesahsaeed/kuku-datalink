@@ -2,7 +2,6 @@
 const express = require('express');
 const router = express.Router();
 const axios = require('axios');
-const fs = require('fs/promises');
 const mongoose = require('mongoose');
 const { v4: uuidv4 } = require('uuid');
 
@@ -18,6 +17,7 @@ const SupportEmailDigest = require('../../schema/SupportEmailDigestSchema');
 const WebhookIdempotency = require('../../schema/WebhookIdempotencySchema');
 
 const Plan = require('../../schema/PlanSchema');
+const Reward = require('../../schema/RewardSchema');
 
 const {
   createTransferRecipient,
@@ -4574,6 +4574,61 @@ const getWalletFundingEventsRecent = async (req, res) => {
     });
   }
 };
+
+router.post(
+  "/reward/set-rewards",
+  authMiddleware,
+  adminMiddleware,
+  async function (req, res) {
+    try {
+      const body = req.body;
+      console.log(body);
+  
+      const amount = Number(body.amount);
+      const pointsPerReward = Number(body.pointPerReward);
+  
+      if (
+        isNaN(amount) ||
+        amount <= 0 ||
+        isNaN(pointsPerReward) ||
+        pointsPerReward <= 0
+      ) {
+        return res.status(400).json({
+          success: false,
+          message: "Invalid amount or pointsPerReward",
+        });
+      }
+  
+      // Create array of reward objects matching the schema
+      const rewards = Array.from({ length: amount }, () => ({
+        used: false,
+        free: true,
+        locked: "",
+        completed: "",          // schema is String
+        points: pointsPerReward,
+      }));
+  
+      // Insert all at once
+      const createdRewards = await Reward.insertMany(rewards);
+  
+      console.log(`Successfully created ${createdRewards.length} rewards`);
+  
+      res.status(201).json({
+        success: true,
+        count: createdRewards.length,
+        // Optional: return the created documents
+        // rewards: createdRewards,
+      });
+    } catch (err) {
+      console.error(err);
+      res.status(500).json({
+        success: false,
+        message: "Failed to create rewards",
+        error: err.message,
+      });
+    }
+  }
+)
 
 router.get(
   '/wallet-funding-events/overview',

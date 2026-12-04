@@ -905,7 +905,14 @@ async function saveBeneficiary(user, phone, session) {
   try {
     await User.updateOne(
       { _id: user._id },
-      { $addToSet: { beneficiaries: phone } },
+      {
+        $addToSet: {
+          phoneNumberBeneficiaries: {
+            phoneNumber: phone,
+            name: String(user.fullName || '').trim(),
+          },
+        },
+      },
       { session }
     );
   } catch (error) {

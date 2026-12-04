@@ -23,6 +23,8 @@ const TvSection = ({ onActivateView }) => {
           signal: controller.signal,
         });
 
+        // console.log(response.data)
+
         setProviders(transformProviders(response?.data?.data || []));
         setError('');
         if (!Array.isArray(response?.data?.data) || response.data.data.length === 0) {

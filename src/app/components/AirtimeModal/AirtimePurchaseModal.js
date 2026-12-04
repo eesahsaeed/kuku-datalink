@@ -17,6 +17,7 @@ import NaturalComboBox from 'components/NaturalComboBox/NaturalComboBox';
 import axios from 'axios';
 import CelebrationConfetti from 'components/CelebrationConfetti/CelebrationConfetti';
 import { getFriendlyPurchaseErrorMessage } from '../../utils/purchaseErrors';
+import { validateAidapayRecipient } from '../../utils/aidapayValidation';
 import {
   clearPendingAuthRedirect,
   detectNigerianMobileNetwork,
@@ -56,6 +57,8 @@ const AirtimePurchase = ({
   const [phoneNumber, setPhoneNumber] = useState(''); // always string
   const [phoneError, setPhoneError] = useState('');
   const [detectedNetwork, setDetectedNetwork] = useState('');
+  const [phoneValidationLoading, setPhoneValidationLoading] = useState(false);
+  const phoneValidationRequestRef = React.useRef(0);
   const [airtimeAmount, setAirtimeAmount] = useState('');
   const [walletBalance, setWalletBalance] = useState(null);
   const [balanceLoading, setBalanceLoading] = useState(true);
@@ -229,7 +232,8 @@ const AirtimePurchase = ({
         );
         const prioritizedBeneficiaries = prioritizeBeneficiariesByUserPhone(
           normalizedBeneficiaries,
-          user.phoneNumber || user.phone_number || ''
+          user.phoneNumber || user.phone_number || '',
+          user.fullName || ''
         );
         writeCachedBeneficiaries(user.token, prioritizedBeneficiaries);
         setBeneficiaries(prioritizedBeneficiaries);
@@ -241,7 +245,7 @@ const AirtimePurchase = ({
     }
   };
 
-  const validatePhone = (number) => {
+  const validatePhone = async (number) => {
     const cleaned = normalizeNigerianPhoneNumber(number);
 
     if (!cleaned || !isValidNigerianMobileNumber(cleaned)) {
@@ -249,6 +253,7 @@ const AirtimePurchase = ({
         'Enter a valid Nigerian mobile number. You can use 080..., 803..., or 234803....'
       );
       setDetectedNetwork('');
+      setPhoneValidationLoading(false);
       return false;
     }
 
@@ -258,10 +263,20 @@ const AirtimePurchase = ({
 
     if (matched && !networkProviderMatchesPhone(cleaned, selectedProviderCode)) {
       setPhoneError('This phone number does not belong to the selected network.');
+      setPhoneValidationLoading(false);
       return false;
     }
 
     setPhoneError('');
+    const requestId = ++phoneValidationRequestRef.current;
+    setPhoneValidationLoading(true);
+    const verification = await validateAidapayRecipient(selectedProviderCode, cleaned);
+    if (requestId !== phoneValidationRequestRef.current) return false;
+    setPhoneValidationLoading(false);
+    if (!verification?.success || verification?.verified === false) {
+      setPhoneError(verification?.message || 'Unable to verify this phone number right now.');
+      return false;
+    }
     return true;
   };
 
@@ -274,7 +289,7 @@ const AirtimePurchase = ({
       return;
     }
 
-    if (!validatePhone(phoneNumber)) return;
+    if (!(await validatePhone(phoneNumber))) return;
 
     const amountNum = Number(airtimeAmount);
     if (amountNum < minimumAmount) {
@@ -534,17 +549,18 @@ const AirtimePurchase = ({
                   amount: airtimeAmount,
                 });
 
-                if (cleaned.length >= 10) {
-                  validatePhone(cleaned);
+                if (isValidNigerianMobileNumber(cleaned)) {
+                  void validatePhone(cleaned);
                 } else {
                   setPhoneError('');
                   setDetectedNetwork('');
+                  setPhoneValidationLoading(false);
                 }
               }}
               items={beneficiaries}
               getKey={(item) => item.phoneNumber || item.label}
               getLabel={(item) => item.phoneNumber || item.label}
-              getDescription={() => ''}
+                  getDescription={(item) => item.name || ''}
               onSelectionChange={(item) => {
                 const value = normalizePhoneInputValue(
                   item.phoneNumber || item.label || ''
@@ -554,7 +570,7 @@ const AirtimePurchase = ({
                   phoneNumber: value,
                   amount: airtimeAmount,
                 });
-                validatePhone(value);
+                void validatePhone(value);
               }}
               maxLength={18}
                           emptyState="No saved beneficiaries match this number"
@@ -564,11 +580,15 @@ const AirtimePurchase = ({
             )}
             {Boolean(normalizeNigerianPhoneNumber(phoneNumber)) &&
               !phoneError &&
-              detectedNetwork && (
+              (phoneValidationLoading ? (
+                <small className="text-muted d-inline-flex align-items-center gap-1">
+                  <Spinner size="sm" /> Verifying...
+                </small>
+              ) : detectedNetwork ? (
                 <small className="text-success d-block mt-1">
                   verified
                 </small>
-              )}
+              ) : null)}
           </FormGroup>
 
           <FormGroup className="mt-4">

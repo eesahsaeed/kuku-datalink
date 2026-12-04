@@ -8,6 +8,7 @@ import {
   Popover,
   Text,
 } from 'react-aria-components';
+import "./NaturalComboBox.css";
 
 function defaultSearchFields(item) {
   return Object.values(item || {}).filter(
@@ -97,9 +98,13 @@ export default function NaturalComboBox({
               textValue={String(getLabel(item))}
             >
               <div className="kuku-combobox-item-copy">
-                <strong>{getLabel(item)}</strong>
+                <strong className="kuku-combobox-item-label">
+                  {getLabel(item)}
+                </strong>
                 {getDescription?.(item) ? (
-                  <span>{getDescription(item)}</span>
+                  <span className="kuku-combobox-item-description">
+                    {getDescription(item)}
+                  </span>
                 ) : null}
               </div>
             </ListBoxItem>

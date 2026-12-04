@@ -456,7 +456,8 @@ function DataModal({
         );
         const prioritizedBeneficiaries = prioritizeBeneficiariesByUserPhone(
           normalizedBeneficiaries,
-          user.phoneNumber || user.phone_number || ''
+          user.phoneNumber || user.phone_number || '',
+          user.fullName || ''
         );
 
         writeCachedBeneficiaries(user.token, prioritizedBeneficiaries);
@@ -853,7 +854,7 @@ function DataModal({
                     const cleaned = normalizePhoneInputValue(text);
                     updatePhoneNumber(cleaned);
 
-                    if (cleaned.length >= 10) {
+                    if (isValidNigerianMobileNumber(cleaned)) {
                       void validatePhone(cleaned);
                     } else {
                       setPhoneError('');
@@ -867,9 +868,7 @@ function DataModal({
                   items={beneficiaries}
                   getKey={(item) => item.phoneNumber || item.label}
                   getLabel={(item) => item.phoneNumber || item.label}
-                  getDescription={(item) =>
-                    item.network ? item.network.toUpperCase() : ''
-                  }
+                  getDescription={(item) => item.name || (item.network ? item.network.toUpperCase() : '')}
                   onSelectionChange={(item) => {
                     const value = normalizePhoneInputValue(
                       item.phoneNumber || item.label || ''

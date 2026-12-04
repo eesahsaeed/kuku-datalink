@@ -400,7 +400,7 @@ export function transformProviders(providers) {
     return normalizeProviderArray(providers)
       .filter((provider) => provider && typeof provider === 'object')
       .map((provider) => {
-      const code = provider.provider_code;
+      const code = provider.provider_code.toLowerCase();
 
       return {
         ...provider,

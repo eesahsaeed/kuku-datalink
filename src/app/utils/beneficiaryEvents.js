@@ -27,11 +27,13 @@ export const normalizePhoneBeneficiaries = (rawBeneficiaries = []) => {
       const label = isObject
         ? String(item.label || '').trim() || phoneNumber
         : phoneNumber;
+      const name = isObject ? String(item.name || '').trim() : '';
       const network = isObject ? String(item.network || '').trim() : '';
 
       return {
         phoneNumber,
         label,
+        name,
         network,
       };
     })
@@ -48,7 +50,8 @@ const normalizePhoneForPriority = (value = '') => {
 
 export const prioritizeBeneficiariesByUserPhone = (
   beneficiaries = [],
-  userPhone = ''
+  userPhone = '',
+  userName = ''
 ) => {
   const normalizedUserPhone = normalizePhoneForPriority(userPhone);
   const normalizedBeneficiaries = normalizePhoneBeneficiaries(beneficiaries);
@@ -76,6 +79,7 @@ export const prioritizeBeneficiariesByUserPhone = (
     userBeneficiary = {
       phoneNumber: normalizedUserPhone,
       label: normalizedUserPhone,
+      name: String(userName || '').trim(),
       network: '',
     };
   }

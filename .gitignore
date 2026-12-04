@@ -6,4 +6,12 @@ dist-ssr
 .env.*
 !.env.example
 *.local
+*.secret
+credentials*.json
+secrets/
+*.pem
+*.p12
+*.key
+*.jks
+*.keystore
 .eslintcache

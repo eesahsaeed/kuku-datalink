@@ -26,6 +26,7 @@ const {
   normalizeWalletTransactionsPagination,
   toPublicWalletTransactionsResponse,
 } = require('../../utils/walletTransactions');
+const { normalizeNigerianPhoneNumber } = require('../../helper');
 
 const PAYSTACK_WEBHOOK_IPS = new Set([
   '52.31.139.75',
@@ -1295,13 +1296,20 @@ router.get('/beneficiaries', authMiddleware, async (req, res) => {
       });
     }
 
-    const beneficiaries = (user.beneficiaries || []).sort((a, b) => {
-      if (b.usageCount !== a.usageCount) {
-        return b.usageCount - a.usageCount;
-      }
-      const dateA = a.lastUsed ? new Date(a.lastUsed) : new Date(0);
-      const dateB = b.lastUsed ? new Date(b.lastUsed) : new Date(0);
-      return dateB - dateA;
+    const currentPhone = normalizeNigerianPhoneNumber(user.phoneNumber);
+    const savedBeneficiaries = Array.isArray(user.phoneNumberBeneficiaries)
+      ? user.phoneNumberBeneficiaries
+      : [];
+    const beneficiaries = [
+      ...(currentPhone
+        ? [{ phoneNumber: currentPhone, name: String(user.fullName || '').trim() }]
+        : []),
+      ...savedBeneficiaries,
+    ].filter((beneficiary, index, list) => {
+      const phone = normalizeNigerianPhoneNumber(beneficiary?.phoneNumber);
+      return phone && list.findIndex(
+        (item) => normalizeNigerianPhoneNumber(item?.phoneNumber) === phone
+      ) === index;
     });
 
     return res.json({
@@ -1349,10 +1357,13 @@ router.get('/tv-beneficiaries', authMiddleware, async (req, res) => {
 
 router.delete('/beneficiaries/:phone', authMiddleware, async (req, res) => {
   try {
-    const phone = req.params.phone;
+    const phone = normalizeNigerianPhoneNumber(req.params.phone);
     const user = req.userFull;
 
-    await User.updateOne({ _id: user._id }, { $pull: { beneficiaries: phone } });
+    await User.updateOne(
+      { _id: user._id },
+      { $pull: { phoneNumberBeneficiaries: { phoneNumber: phone } } }
+    );
 
     return res.json({
       success: true,
