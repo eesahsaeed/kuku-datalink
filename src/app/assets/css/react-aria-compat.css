@@ -214,6 +214,9 @@ body {
   opacity: 0.65;
   cursor: not-allowed;
   transform: none;
+  animation: none !important;
+  transition: none !important;
+  box-shadow: none !important;
 }
 
 .ra-btn-primary {

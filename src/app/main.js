@@ -128,25 +128,34 @@ function AidapayDataDetailsBootstrap() {
 function UserSessionBootstrap() {
   useEffect(() => {
     let cancelled = false;
+    let previousVisibility = document.visibilityState;
     const currentUser = getUser();
     const token = currentUser?.token;
 
     if (!token) return undefined;
 
     const refreshUser = async () => {
+      const session = getUser();
+      const activeToken = session?.token;
+      if (!activeToken || cancelled) return;
+
       try {
         const response = await axios.get('/api/authentication/me', {
-          headers: { Authorization: `Bearer ${token}` },
+          headers: { Authorization: `Bearer ${activeToken}` },
           timeout: 15000,
         });
 
         if (cancelled || !response?.data?.user) return;
 
         updateUser({
+          ...session,
           ...response.data.user,
-          token,
+          token: activeToken,
           isAuthenticated: true,
           lastActive: new Date().toISOString(),
+          emailVerificationRequired: response.data.emailVerificationRequired,
+          pinSetupRequired: response.data.pinSetupRequired,
+          wallet: response.data.wallet ?? response.data.user.wallet ?? null,
         });
       } catch (error) {
         // Keep the cached session available when the app opens offline.
@@ -155,9 +164,19 @@ function UserSessionBootstrap() {
     };
 
     void refreshUser();
+    const handleVisibilityChange = () => {
+      const isVisible = document.visibilityState === 'visible';
+      const becameVisible = isVisible && previousVisibility !== 'visible';
+      previousVisibility = document.visibilityState;
+      if (becameVisible) void refreshUser();
+    };
+    window.addEventListener('focus', refreshUser);
+    document.addEventListener('visibilitychange', handleVisibilityChange);
 
     return () => {
       cancelled = true;
+      window.removeEventListener('focus', refreshUser);
+      document.removeEventListener('visibilitychange', handleVisibilityChange);
     };
   }, []);
 

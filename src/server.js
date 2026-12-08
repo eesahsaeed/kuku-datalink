@@ -197,7 +197,7 @@ app.use('/api/master-wallet', masterWalletRouter);
 app.use('/api/admin', adminRouter);
 app.use('/api/plan', planRouter);
 app.use('/api/number', numberRouter);
-app.use('/api/reward', rewardRouter)
+app.use('/api/reward', rewardRouter);
 
 app.use('/api/rewards', (_req, res) => {
   return res.status(410).json({
@@ -239,23 +239,52 @@ app.use(express.static(path.join(__dirname, '..', 'dist', 'app')));
 app.get('*', (_req, res) => {
   res.sendFile(path.join(__dirname, '..', 'dist', 'app', 'index.html'));
 });
+//
+// cron.schedule('*/10 * * * *', async () => {
+//   try {
+//     await axios.get(`https://kuku-ahjz.onrender.com/api/flag`, {
+//       timeout: networkTimeout,
+//     });
+//   } catch (err) {
+//     console.log('cron ping failed:', err.message);
+//   }
+// });
 
-cron.schedule('*/10 * * * *', async () => {
+let isReleasingExpiredSlots = false;
+
+cron.schedule('* * * * *', async () => {
+  if (isReleasingExpiredSlots) {
+    return;
+  }
+
+  isReleasingExpiredSlots = true;
+
   try {
-    await axios.get(`https://kuku-ahjz.onrender.com/api/flag`, {
+    axios.get(`https://kuku-ahjz.onrender.com/api/flag`, {
       timeout: networkTimeout,
+    })
+    .then(res => {
+      // console.log("success ping!!!")
+    })
+    .catch(err => {
+      console.error(err.message)
     });
+
+    const result = await rewardRouter.releaseExpiredSlots();
+    const modifiedCount = result?.modifiedCount ?? result?.nModified ?? 0;
+
+    if (modifiedCount > 0) {
+      console.log(`Released ${modifiedCount} expired reward slot(s).`);
+    }
   } catch (err) {
-    console.log('cron ping failed:', err.message);
+    console.error('Cron failed to release expired reward slots:', err);
+  } finally {
+    isReleasingExpiredSlots = false;
   }
 });
 
 const configuredMongoUri = String(process.env.MONGO_URI || '').trim();
-const MONGO_URI =
-  configuredMongoUri ||
-  (process.env.NODE_ENV === 'development'
-    ? 'mongodb://127.0.0.1:27017/kukudata'
-    : '');
+const MONGO_URI = configuredMongoUri || (process.env.NODE_ENV === 'development' ? 'mongodb://127.0.0.1:27017/kukudata' : '');
 const PORT =
   Number(process.env.PORT) ||
   (process.env.NODE_ENV === 'development' ? 3001 : 3000);

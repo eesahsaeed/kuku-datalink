@@ -1,38 +1,52 @@
 const mongoose = require('mongoose');
 
-const { Schema, model } = mongoose;
-
-// 1. Define the Schema
-const rewardSchema = new Schema(
+const RewardSchema = new mongoose.Schema(
   {
-    used: {
-      type: Boolean,
+    points: {
+      type: Number,
       required: true,
-      default: false
+      default: 0,
     },
     free: {
       type: Boolean,
-      required: true,
-      default: true
+      default: true,
+      index: true,
     },
     locked: {
-      type: String
+      type: String,
+      default: null,
+      index: true,
+    },
+    lockedAt: {
+      type: Date,
+      default: null,
+    },
+    expiresAt: {
+      type: Date,
+      default: null,
+      index: true,
+    },
+    used: {
+      type: Boolean,
+      default: false,
+      index: true,
     },
     completed: {
-      type: String
+      type: String,
+      default: '',
     },
-    points: {
-      type: Number,
-      required: true
-    }
+    usedAt: {
+      type: Date,
+      default: null,
+    },
+    usedBy: {
+      type: String,
+      default: null,
+    },
   },
   {
-    // Automatically adds `createdAt` and `updatedAt` fields
     timestamps: true,
   }
 );
 
-// 2. Compile and export the Model
-const Reward = model('Reward', rewardSchema);
-
-module.exports = Reward;
+module.exports = mongoose.models.Reward || mongoose.model('Reward', RewardSchema);

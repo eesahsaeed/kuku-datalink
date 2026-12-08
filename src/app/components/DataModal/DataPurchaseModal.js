@@ -27,6 +27,7 @@ import {
   normalizePhoneInputValue,
   getDataPlanPricingMeta,
 } from '../../../lib/helper';
+
 import { getFriendlyPurchaseErrorMessage } from '../../utils/purchaseErrors';
 import { validateAidapayRecipient } from '../../utils/aidapayValidation';
 import Loading from 'components/Loading/Loading';
@@ -48,6 +49,23 @@ import {
   readDataPurchaseDraft,
   saveDataPurchaseDraft,
 } from '../../utils/dataPurchaseJourney';
+
+function getDisabledStyle(disabled) {
+  if (!disabled) return {};
+
+  return {
+    opacity: 0.5,
+    pointerEvents: 'none',
+    cursor: 'not-allowed',
+    animation: 'none !important',
+    transition: 'none !important',
+    // Force children to stop animating too
+    '& *': {
+      animation: 'none !important',
+      transition: 'none !important',
+    },
+  };
+}
 
 function resolveDataProviderBranding(providerCode = '') {
   const normalizedProviderCode = String(providerCode || '')
@@ -248,6 +266,8 @@ function DataModal({
 
   const [walletBalance, setWalletBalance] = useState(null);
   const [balanceLoading, setBalanceLoading] = useState(true);
+  const [rewardPoints, setRewardPoints] = useState(null);
+  const [usePoints, setUsePoints] = useState(false);
 
   const [beneficiaries, setBeneficiaries] = useState([]);
   const [beneficiariesLoading, setBeneficiariesLoading] = useState(false);
@@ -322,6 +342,21 @@ function DataModal({
     if (modal) {
       fetchWalletBalance();
       fetchBeneficiaries();
+      const user = getUser();
+      if (user?.token) {
+        axios
+          .get('/api/reward/points', {
+            headers: { Authorization: `Bearer ${user.token}` },
+            timeout: networkTimeout,
+          })
+          .then((res) => {
+            const points = Number(res.data?.data?.points);
+            setRewardPoints(Number.isFinite(points) ? points : 0);
+          })
+          .catch(() => setRewardPoints(0));
+      } else {
+        setRewardPoints(0);
+      }
     }
   }, [modal]);
 
@@ -550,6 +585,10 @@ function DataModal({
       return;
     }
 
+    if (typeof walletBalance === 'number' && payableAmount > walletBalance) {
+      return;
+    }
+
     if (!(await validatePhone(phoneNumber))) return;
     purchaseReferenceRef.current = createPurchaseReference();
     setConfirmOpen(true);
@@ -605,6 +644,8 @@ function DataModal({
       : '/api/purchase/purchase-data';
 
     if (typeof walletBalance === 'number' && amount > walletBalance) {
+      setShowPinPrompt(false);
+      setConfirmOpen(false);
       setResult({
         success: false,
         message: `Insufficient balance. Need ${formatToNaira(
@@ -700,6 +741,10 @@ function DataModal({
   };
 
   const displayPrice = Number(resolvedPackageInfo?.amount || 0);
+  const estimatedPointsValue = Math.min(Number(rewardPoints) || 0, displayPrice);
+  const payableAmount = displayPrice - (usePoints ? estimatedPointsValue : 0);
+  const isInsufficientBalance =
+    typeof walletBalance === 'number' && payableAmount > walletBalance;
 
   const isFormValid =
     Boolean(normalizeNigerianPhoneNumber(phoneNumber)) &&
@@ -811,39 +856,26 @@ function DataModal({
               <div className="service-purchase-balance-card mb-4 p-3 bg-light px-2 rounded border">
                 <Row className="service-purchase-balance-row g-2">
                   <Col>
-                    <small className="text-muted">Wallet Balance</small>
+                    <small className="text-muted">Kuku Wallet Balance</small>
 
                     {balanceLoading ? (
-                      <div className="mt-1">
-                        <Spinner size="sm"> </Spinner> Loading...
-                      </div>
+                      <div className="mt-1"><Spinner size="sm"> </Spinner> Loading...</div>
                     ) : (
                       <h5 className="fw-bold mb-0">
-                        {typeof walletBalance === 'number'
-                          ? formatToNaira(walletBalance)
-                          : walletBalance}
+                        {typeof walletBalance === 'number' ? formatToNaira(walletBalance) : walletBalance}
                       </h5>
                     )}
                   </Col>
 
                   <Col className="modal-refresh-col">
-                    <Button
-                      className="wallet-balance-refresh-btn"
-                      disabled={balanceLoading}
-                      onClick={() => fetchWalletBalance({ force: true })}
-                    >
-                      {balanceLoading ? (
-                        <Spinner size="sm" className="mr-1" />
-                      ) : (
-                        <i className="tim-icons icon-refresh-01 mr-1" />
-                      )}{' '}
+                    <Button className="wallet-balance-refresh-btn" disabled={balanceLoading} onClick={() => fetchWalletBalance({ force: true })}>
+                      {balanceLoading ? <Spinner size="sm" className="mr-1" /> : <i className="tim-icons icon-refresh-01 mr-1" />}{' '}
                       {balanceLoading ? 'Refreshing...' : 'Refresh'}
                     </Button>
                   </Col>
                 </Row>
               </div>
 
-              {/* PHONE INPUT */}
               <FormGroup className="service-purchase-form-group mb-0">
                 <NaturalComboBox
                   id="phone-typeahead"
@@ -853,16 +885,10 @@ function DataModal({
                   onInputChange={(text) => {
                     const cleaned = normalizePhoneInputValue(text);
                     updatePhoneNumber(cleaned);
-
-                    if (isValidNigerianMobileNumber(cleaned)) {
-                      void validatePhone(cleaned);
-                    } else {
+                    if (isValidNigerianMobileNumber(cleaned)) void validatePhone(cleaned);
+                    else {
                       setPhoneError('');
-                      setPhoneValidationState({
-                        loading: false,
-                        verified: false,
-                        label: '',
-                      });
+                      setPhoneValidationState({ loading: false, verified: false, label: '' });
                     }
                   }}
                   items={beneficiaries}
@@ -870,43 +896,50 @@ function DataModal({
                   getLabel={(item) => item.phoneNumber || item.label}
                   getDescription={(item) => item.name || (item.network ? item.network.toUpperCase() : '')}
                   onSelectionChange={(item) => {
-                    const value = normalizePhoneInputValue(
-                      item.phoneNumber || item.label || ''
-                    );
+                    const value = normalizePhoneInputValue(item.phoneNumber || item.label || '');
                     updatePhoneNumber(value);
                     void validatePhone(value);
                   }}
                   maxLength={18}
-                        emptyState="No saved beneficiaries match this number"
-                      />
-
-                {phoneError && (
-                  <div className="text-danger small mt-1">{phoneError}</div>
-                )}
-
-                {Boolean(normalizeNigerianPhoneNumber(phoneNumber)) &&
-                  !phoneError &&
-                  (phoneValidationState.loading ? (
-                    <small className="text-muted d-inline-flex align-items-center gap-1">
-                      <Spinner size="sm" /> Validating...
-                    </small>
-                  ) : phoneValidationState.verified ? (
-                    <small className="text-success">
-                      verified
-                    </small>
-                  ) : null)}
+                  emptyState="No saved beneficiaries match this number"
+                />
+                {phoneError && <div className="text-danger small mt-1">{phoneError}</div>}
+                {Boolean(normalizeNigerianPhoneNumber(phoneNumber)) && !phoneError && (phoneValidationState.loading ? (
+                  <small className="text-muted d-inline-flex gap-1 align-items-center"><Spinner size="sm" /> Validating...</small>
+                ) : phoneValidationState.verified ? (
+                  <small className="service-purchase-phone-verified">verified</small>
+                ) : null)}
               </FormGroup>
 
-              {/* PLAN INFO */}
-              <ListGroup className="mt-3 service-purchase-plan-list">
-                <ListGroupItem>
-                  <strong>Plan:</strong> {displayPackageName}
-                </ListGroupItem>
+              <label className={`service-purchase-points-option mt-3${usePoints ? ' is-selected' : ''}`}>
+                <input type="checkbox" checked={usePoints} onChange={(event) => setUsePoints(event.target.checked)} aria-label="Use Kuku Points" />
+                <span className="service-purchase-points-icon" aria-hidden="true">★</span>
+                <span className="service-purchase-points-copy">
+                  <strong>Use Kuku Points</strong>
+                  <small>Available: {rewardPoints === null ? '—' : `${rewardPoints.toLocaleString('en-NG')} pts`} (Save {formatToNaira(estimatedPointsValue)})</small>
+                </span>
+                <span className="service-purchase-points-switch" aria-hidden="true"><span /></span>
+              </label>
 
-                <ListGroupItem>
-                  <strong>Total:</strong> {formatToNaira(displayPrice)}
-                </ListGroupItem>
-              </ListGroup>
+              <div className="service-purchase-summary mt-3">
+                <div className="service-purchase-summary-row">
+                  <span>Selected Plan: {displayPackageName || '—'}</span>
+                </div>
+                <div className="service-purchase-summary-row">
+                  <span>Plan amount</span>
+                  <strong>{formatToNaira(displayPrice)}</strong>
+                </div>
+                {usePoints && (
+                  <div className="service-purchase-summary-row">
+                    <span>Points discount</span>
+                    <strong className="service-purchase-summary-discount">−{formatToNaira(estimatedPointsValue)}</strong>
+                  </div>
+                )}
+                <div className="service-purchase-summary-row service-purchase-summary-total">
+                  <strong>Total Payable</strong>
+                  <strong className={isInsufficientBalance ? 'service-purchase-summary-insufficient' : ''}>{formatToNaira(payableAmount)}</strong>
+                </div>
+              </div>
 
               {usageNotice && (
                 <Alert
@@ -918,13 +951,12 @@ function DataModal({
                 </Alert>
               )}
 
-              {typeof walletBalance === 'number' &&
-                displayPrice > walletBalance && (
-                  <Alert color="warning" className="mt-3">
-                    Insufficient balance. You need{' '}
-                    {formatToNaira(displayPrice - walletBalance)} more.
-                  </Alert>
-                )}
+              {walletBalance === null && !balanceLoading && (
+                <Alert color="warning" className="mt-3 mb-0">
+                  Wallet balance is unavailable. Refresh your balance before
+                  continuing.
+                </Alert>
+              )}
               {isPlanUnavailable && (
                 <Alert color="danger" className="mt-3 mb-0">
                   plan unavailable
@@ -952,7 +984,11 @@ function DataModal({
           )}
 
           {result && (
-            <Button color="secondary" onClick={handleRetry} disabled={processing}>
+            <Button
+              color="secondary"
+              onClick={handleRetry}
+              disabled={processing}
+            >
               Buy Again
             </Button>
           )}
@@ -980,10 +1016,28 @@ function DataModal({
             <Button
               color="primary"
               onClick={initiatePurchase}
-              disabled={!isFormValid || isPlanUnavailable}
+              className="data-purchase-confirm-button"
+              style={getDisabledStyle(
+                !isFormValid ||
+                  isPlanUnavailable ||
+                  isInsufficientBalance ||
+                  typeof walletBalance !== 'number'
+              )}
+              disabled={
+                !isFormValid ||
+                isPlanUnavailable ||
+                isInsufficientBalance ||
+                typeof walletBalance !== 'number'
+              }
             >
-              Confirm & Pay
+              Confirm & Pay · {formatToNaira(payableAmount)}
             </Button>
+          )}
+
+          {!result && !showPinPrompt && (
+            <span className="service-purchase-secured-copy">
+              <i className="tim-icons icon-lock-circle mr-1" /> Secured by Kuku Pay · Instant automated delivery
+            </span>
           )}
 
           <Button color="secondary" onClick={toggle}>
@@ -1010,8 +1064,16 @@ function DataModal({
           )}
         </ModalBody>
 
-      <ModalFooter>
-          <Button color="primary" onClick={requestPinAndPay}>
+        <ModalFooter>
+          <Button
+            color="primary"
+            onClick={requestPinAndPay}
+            disabled={
+              isInsufficientBalance ||
+              processing ||
+              typeof walletBalance !== 'number'
+            }
+          >
             {processing ? <Spinner size="sm"> </Spinner> : 'Pay Now'}
           </Button>
 

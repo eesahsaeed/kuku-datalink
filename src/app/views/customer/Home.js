@@ -10,18 +10,11 @@ import {
   CardTitle,
   Row,
   Col,
-  Spinner,
+
 } from 'components/ui/primitives';
 import { toast } from 'sonner';
 import { useSearchParams, useNavigate, useLocation } from 'react-router-dom';
 import {
-  buildAuthNavigationTarget,
-  filterProvidersByCode,
-  clearPendingAuthRedirect,
-  networkTimeout,
-  removeDuplicatePackages,
-  sortPlanGroupKeysByDuration,
-  setPendingAuthRedirect,
   airtimeProviders,
 } from '../../../lib/helper';
 import TabbedPane from 'components/TabbedPane/TabbedPane';
@@ -34,7 +27,6 @@ import MTN from 'NetworkProviders/MTN/MTN';
 import GLO from 'NetworkProviders/GLO/GLO';
 import AIRTEL from 'NetworkProviders/AIRTEL/AIRTEL';
 import NINEMOBILE from 'NetworkProviders/9MOBILE/9MOBILE';
-import { loadNetworkPlans } from 'NetworkProviders/networkPlanLoader';
 
 import ElectricitySection from 'components/ElectricitySection/ElectricitySection';
 import TvSection from 'components/TvSection/TvSection';
@@ -45,17 +37,6 @@ import {
   saveDataPurchaseSelection,
   getDataPlanCode,
 } from '../../utils/dataPurchaseJourney';
-
-const PURCHASE_QUERY_KEYS = [
-  'purchaseView',
-  'purchaseNetwork',
-  'purchaseGroup',
-  'purchasePlan',
-  'purchaseModal',
-  'dataPhone',
-  'airtimePhone',
-  'airtimeAmount',
-];
 
 const NETWORK_PARAM_TO_LABEL = {
   mtn: 'MTN',
@@ -271,7 +252,7 @@ function Home() {
     .then(res => {
       const plansData = res.data || {};
 
-      console.log(plansData)
+      // console.log(plansData)
 
       if (plansData.success && plansData.plans) {
         setDataPlans(plansData.plans);
