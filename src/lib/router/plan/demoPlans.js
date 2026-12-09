@@ -17,7 +17,7 @@ export const demoPlans = {
         "active": true,
         "charges": 5.2,
         "createdAt": "2026-09-02T11:10:00.548Z",
-        "exclude": true,
+        "exclude": false,
         "fee": 0.8,
         "gain": 2,
         "isNew": false,
@@ -907,3 +907,63 @@ export const demoPlans = {
     ]
   }
 };
+
+const badgePreviewBundles = [
+  { code: "whatsapp", label: "WhatsApp", size: "250MB", amount: 200 },
+  { code: "youtube", label: "YouTube", size: "500MB", amount: 350 },
+  { code: "facebook", label: "Facebook", size: "250MB", amount: 200 },
+  { code: "instagram", label: "Instagram", size: "300MB", amount: 250 },
+  { code: "tiktok", label: "TikTok", size: "500MB", amount: 350 },
+  { code: "youtube-night", label: "YouTube Night", size: "500MB", amount: 350 },
+  { code: "tiktok-night", label: "TikTok Night", size: "500MB", amount: 350 },
+  { code: "social-media", label: "Social Media", size: "1GB", amount: 500 },
+  { code: "night-bonus", label: "All Night Bonus", size: "2GB", amount: 400 },
+];
+
+const badgePreviewNetworks = [
+  { key: "mtn", code: "MTN", label: "MTN", provider: "mtn-demo", priceOffset: 0 },
+  { key: "airtel", code: "AIRTEL", label: "Airtel", provider: "airtel-demo", priceOffset: 20 },
+  { key: "glo", code: "GLO", label: "Glo", provider: "glo-demo", priceOffset: 10 },
+  { key: "9mobile", code: "9MOB", label: "9mobile", provider: "9mobile-demo", priceOffset: 30 },
+];
+
+let badgePreviewId = 1;
+for (const network of badgePreviewNetworks) {
+  const bundles = network.key === "mtn"
+    ? badgePreviewBundles.filter(({ code }) => code !== "whatsapp" && code !== "facebook")
+    : badgePreviewBundles;
+
+  for (const bundle of bundles) {
+    const packageCode = `DEMO-${network.code}-BADGE-${bundle.code.toUpperCase()}`;
+    const amount = bundle.amount + network.priceOffset;
+    const packageName = `${network.label} ${bundle.size} ${bundle.label} - 30 Days`;
+
+    demoPlans.plans[network.key].push({
+      package_name: packageName,
+      package_amount: amount,
+      package_original_amount: amount,
+      package_api_code: packageCode,
+      provider_code: network.provider,
+      commission: 0,
+      source: "demo",
+      _id: String(badgePreviewId++).padStart(24, "0"),
+      planCode: packageCode,
+      __v: 0,
+      active: true,
+      charges: 0,
+      createdAt: "2026-12-09T00:00:00.000Z",
+      durationGroup: "Monthly",
+      exclude: false,
+      fee: 0,
+      gain: 0,
+      isNew: false,
+      name: packageName,
+      network: network.provider,
+      originalPrice: amount,
+      sellingPrice: amount,
+      updatedAt: "2026-12-09T00:00:00.000Z",
+      packageCode,
+      package_code: packageCode,
+    });
+  }
+}

@@ -27,6 +27,7 @@ import {
   normalizePhoneInputValue,
   getDataPlanPricingMeta,
 } from '../../../lib/helper';
+import { useSocket } from '../../contexts/SocketContext';
 
 import { getFriendlyPurchaseErrorMessage } from '../../utils/purchaseErrors';
 import { validateAidapayRecipient } from '../../utils/aidapayValidation';
@@ -81,12 +82,13 @@ function resolveDataProviderBranding(providerCode = '') {
   }
 
   if (normalizedProviderCode.includes('glo')) {
-    return { label: 'GLO', logoUrl: '/img/glo-logo.png' };
+    return { label: 'Glo', logoUrl: '/img/glo-logo.png' };
   }
 
   if (
     normalizedProviderCode.includes('9mobile') ||
-    normalizedProviderCode.includes('t2mobile')
+    normalizedProviderCode.includes('t2mobile') ||
+    normalizedProviderCode.includes('etisalat')
   ) {
     return { label: '9mobile', logoUrl: '/img/t2mobile.png' };
   }
@@ -116,7 +118,9 @@ function toFiniteNumber(value) {
 }
 
 function resolvePackageInfo(dataPlan = {}) {
-  const packageCode = String(dataPlan?.package_api_code || '').trim();
+  const packageCode = String(
+    dataPlan?.package_api_code || dataPlan?.package_code || ''
+  ).trim();
   const packageFromDetails = packageCode
     ? getDataPlanPricingMeta(packageCode)
     : null;
@@ -157,6 +161,47 @@ function formatDataPlanDisplayName(packageName = '') {
     .replace(/\binstagram\b/gi, 'Instagram')
     .replace(/\s+/g, ' ')
     .trim();
+}
+
+const PLAN_BADGES = [
+  { matches: /\b(?:awuf|awoof|awof)\b/, label: 'AWUF Data', bg: '#FEF3C7', border: '#FCD34D', text: '#92400E' },
+  { matches: /\b(?:whats\s*app|wa)\b/, label: 'WhatsApp', bg: '#DCFCE7', border: '#86EFAC', text: '#166534' },
+  { matches: /\b(?:you\s*tube|yt)\b/, label: 'YouTube', bg: '#FEE2E2', border: '#FECACA', text: '#991B1B' },
+  { matches: /\b(?:face\s*book|fb)\b/, label: 'Facebook', bg: '#DBEAFE', border: '#93C5FD', text: '#1E40AF' },
+  { matches: /\b(?:instagram|insta|ig)\b/, label: 'Instagram', bg: '#FCE7F3', border: '#F9A8D4', text: '#9D174D' },
+  { matches: /\b(?:tiktok|tik\s+tok|tt)\b/, label: 'TikTok', bg: '#F3E8FF', border: '#D8B4FE', text: '#6B21A8' },
+  { matches: /\b(?:social media|social plan|social only|social bundle|social data)\b/, label: 'Social Only', bg: '#E0E7FF', border: '#A5B4FC', text: '#3730A3' },
+  { matches: /\b(?:all night|night bonus|ngt|nite|night)\b/, label: 'Night Plan', bg: '#E0F2FE', border: '#7DD3FC', text: '#075985' },
+  { matches: /\b(?:s[-./\s]*m[-./\s]*e|s[-./\s]*m[-./\s]*b|small\s+(?:and\s+)?medium(?:\s+enterprises?)?)\b/, label: 'SME Data', bg: '#ECFDF3', border: '#A6F4C5', text: '#027A48' },
+  { matches: /\b(?:c[-./\s]*g|corp(?:orate)?\.?\s+gift(?:ing)?)\b/, label: 'Corporate Gifting', bg: '#F3E8FF', border: '#D8B4FE', text: '#6B21A8' },
+  { matches: /\b(?:gifting|gifts?|gft)\b/, excludes: /\b(?:c[-./\s]*g|corp(?:orate)?\.?\s+gift(?:ing)?)\b/, label: 'Gifting', bg: '#FFF7ED', border: '#FDBA74', text: '#9A3412' },
+  { matches: /\b(?:d[-./\s]*t|data\s+transfer|transfer\s+data)\b/, label: 'Data Transfer', bg: '#E0F2FE', border: '#7DD3FC', text: '#075985' },
+];
+
+function resolvePlanBadges(plan = {}) {
+  const planDetails = typeof plan === 'string'
+    ? plan
+    : [
+        plan?.package_name,
+        plan?.name,
+        plan?.package_api_code,
+        plan?.packageCode,
+        plan?.package_code,
+        plan?.planCode,
+        plan?.provider_code,
+        plan?.network,
+      ].filter(Boolean).join(' ');
+  const name = formatDataPlanDisplayName(planDetails).toLowerCase();
+
+  return PLAN_BADGES
+    .filter(({ matches, excludes }) => matches.test(name) && !excludes?.test(name))
+    .map(({ matches, excludes, ...badge }) => badge);
+}
+
+function isWalletEventForUser(payload = {}, user) {
+  const eventUserId = String(payload?.userId || payload?.user?._id || payload?.user?.id || '').trim();
+  const currentUserId = String(user?._id || user?.id || '').trim();
+  return Boolean(eventUserId && currentUserId && eventUserId === currentUserId);
 }
 
 function buildUsageWarning(appLabels = [], label = 'App-limited plan') {
@@ -222,7 +267,7 @@ function resolveDataPlanUsageNotice(packageName = '') {
       tone: 'warning',
       label: 'Activation Notice',
       message:
-        "This MTN AWUF bundle may not activate if the recipient's line has outstanding charges, unpaid subscriptions, or other carrier-imposed restrictions. To minimise the risk of failed activation, please ensure the recipient's line is active and free of outstanding balances before purchasing.",
+        "This MTN AWUF bundle may not activate if the recipient's line has outstanding charges, unpaid subscriptions, or other carrier restrictions. To reduce the risk of failed activation, please confirm the recipient's line is active and has no outstanding balances before purchasing.",
     };
   }
 
@@ -278,9 +323,13 @@ function DataModal({
   const pinFieldsRef = React.useRef(null);
   const phoneValidationRequestRef = React.useRef(0);
   const purchaseReferenceRef = React.useRef('');
+  const resultRef = React.useRef(null);
+  const socket = useSocket();
   const providerBranding = React.useMemo(
-    () => resolveDataProviderBranding(dataPlan?.provider_code),
-    [dataPlan?.provider_code]
+    () => resolveDataProviderBranding(
+      dataPlan?.provider_code || dataPlan?.provider_name || dataPlan?.network
+    ),
+    [dataPlan?.network, dataPlan?.provider_code, dataPlan?.provider_name]
   );
   const resolvedPackageInfo = React.useMemo(
     () => resolvePackageInfo(dataPlan),
@@ -296,6 +345,10 @@ function DataModal({
   const usageNotice = React.useMemo(
     () => resolveDataPlanUsageNotice(displayPackageName),
     [displayPackageName]
+  );
+  const planBadges = React.useMemo(
+    () => resolvePlanBadges(dataPlan || displayPackageName),
+    [dataPlan, displayPackageName]
   );
   const isAuthenticated = Boolean(getUser()?.token);
   const isPlanUnavailable = false;
@@ -322,6 +375,7 @@ function DataModal({
     setShowPinPrompt(false);
     setShowConfetti(false);
     setPinPromptError('');
+    resultRef.current = null;
     purchaseReferenceRef.current = '';
     clearDataPurchaseDraft(dataPlan);
     onDraftChange?.({
@@ -337,6 +391,79 @@ function DataModal({
       normalizedMessage.includes('incorrect transaction pin')
     );
   };
+
+  useEffect(() => {
+    resultRef.current = result;
+  }, [result]);
+
+  useEffect(() => {
+    if (!socket) return undefined;
+
+    const updateWalletFromRealtime = (payload = {}) => {
+      const currentUser = getUser();
+      if (!isWalletEventForUser(payload, currentUser)) return;
+      if (payload?.newBalance != null && Number.isFinite(Number(payload.newBalance))) {
+        const nextBalance = Number(payload.newBalance);
+        setWalletBalance(nextBalance);
+        if (currentUser?.token) writeCachedWalletBalance(currentUser.token, nextBalance);
+      }
+    };
+
+    const handleRealtimeTransaction = (payload = {}) => {
+      const currentUser = getUser();
+      if (!isWalletEventForUser(payload, currentUser)) return;
+
+      const currentReference = String(purchaseReferenceRef.current || '').trim();
+      const eventReference = String(
+        payload?.reference ||
+        payload?.providerReference ||
+        payload?.providerTransactionHash ||
+        ''
+      ).trim();
+
+      updateWalletFromRealtime(payload);
+      if (!currentReference || !eventReference || currentReference !== eventReference) return;
+
+      const status = String(payload?.status || payload?.providerStatus || '').trim().toLowerCase();
+      const isProcessing = ['processing', 'pending'].includes(status);
+      const isSuccess = ['success', 'successful', 'processed', 'completed', 'approved'].includes(status);
+      const isFailed = ['failed', 'failure', 'refund', 'refunded', 'reversed', 'reversal', 'chargeback'].includes(status);
+      const nextMessage = payload?.message || (
+        isSuccess
+          ? `${displayPackageName} delivered to ${normalizeNigerianPhoneNumber(phoneNumber)}`
+          : isFailed
+            ? `${displayPackageName} could not be completed.`
+            : `${displayPackageName} is processing`
+      );
+
+      const currentResult = resultRef.current;
+      const nextResult = {
+        ...(currentResult || {}),
+        reference: eventReference,
+        success: isSuccess,
+        processing: isProcessing,
+        status,
+        message: nextMessage,
+      };
+      resultRef.current = nextResult;
+      setResult(nextResult);
+
+      if (isSuccess && !currentResult?.success) {
+        onPurchaseSuccess?.();
+        setShowConfetti(true);
+      }
+    };
+
+    socket.on('wallet:updated', updateWalletFromRealtime);
+    socket.on('wallet-balance-update', updateWalletFromRealtime);
+    socket.on('new-transaction', handleRealtimeTransaction);
+
+    return () => {
+      socket.off('wallet:updated', updateWalletFromRealtime);
+      socket.off('wallet-balance-update', updateWalletFromRealtime);
+      socket.off('new-transaction', handleRealtimeTransaction);
+    };
+  }, [displayPackageName, onPurchaseSuccess, phoneNumber, socket]);
 
   useEffect(() => {
     if (modal) {
@@ -390,8 +517,14 @@ function DataModal({
   }, [isOpen]);
 
   useEffect(() => {
+    phoneValidationRequestRef.current += 1;
     purchaseReferenceRef.current = '';
-  }, [dataPlan?.provider_code, dataPlan?.package_api_code]);
+    resultRef.current = null;
+    setResult(null);
+    setShowConfetti(false);
+    setPhoneError('');
+    setPhoneValidationState({ loading: false, verified: false, label: '' });
+  }, [dataPlan?.provider_code, dataPlan?.package_api_code, dataPlan?.package_code]);
 
   useEffect(() => {
     const nextPhone = normalizePhoneInputValue(
@@ -411,11 +544,14 @@ function DataModal({
         });
       }
     }
-  }, [dataPlan?.package_api_code, draftState?.phoneNumber]);
+  }, [dataPlan?.package_api_code, dataPlan?.package_code, draftState?.phoneNumber]);
 
   const updatePhoneNumber = (value) => {
     const nextPhone = normalizePhoneInputValue(value || '');
+    phoneValidationRequestRef.current += 1;
     setPhoneNumber(nextPhone);
+    setPhoneError('');
+    setPhoneValidationState({ loading: false, verified: false, label: '' });
     saveDataPurchaseDraft(dataPlan, { phoneNumber: nextPhone });
     onDraftChange?.({ phoneNumber: nextPhone });
   };
@@ -535,13 +671,23 @@ function DataModal({
     }
 
     const requestId = ++phoneValidationRequestRef.current;
+    setPhoneError('');
     setPhoneValidationState({
       loading: true,
       verified: false,
       label: '',
     });
 
-    const verification = await validateAidapayRecipient(providerCode, cleaned);
+    let verification;
+    try {
+      verification = await validateAidapayRecipient(providerCode, cleaned);
+    } catch (_error) {
+      if (requestId === phoneValidationRequestRef.current) {
+        setPhoneError('Unable to verify this phone number right now.');
+        setPhoneValidationState({ loading: false, verified: false, label: '' });
+      }
+      return false;
+    }
 
     if (requestId !== phoneValidationRequestRef.current) {
       return false;
@@ -591,6 +737,7 @@ function DataModal({
 
     if (!(await validatePhone(phoneNumber))) return;
     purchaseReferenceRef.current = createPurchaseReference();
+    setResult(null);
     setConfirmOpen(true);
   };
 
@@ -608,6 +755,11 @@ function DataModal({
         message:
           'This plan is unavailable right now. Please choose another available plan.',
       });
+      return false;
+    }
+
+    if (!(await validatePhone(phoneNumber))) {
+      setShowPinPrompt(false);
       return false;
     }
 
@@ -657,26 +809,26 @@ function DataModal({
     }
 
     try {
-        const payload = {
-          phone_number: normalizedPhoneNumber,
-          provider_code: dataPlan.provider_code,
-          package_code: dataPlan.package_api_code,
-          amount,
-          transactionPin,
-          reference: idempotencyKey,
-          idempotency_key: idempotencyKey,
-          package_name: selectedPackageName,
-        };
+      const payload = {
+        phone_number: normalizedPhoneNumber,
+        provider_code: dataPlan.provider_code,
+        package_code: dataPlan.package_api_code || dataPlan.package_code,
+        amount,
+        transactionPin,
+        reference: idempotencyKey,
+        idempotency_key: idempotencyKey,
+        package_name: selectedPackageName,
+      };
 
-        const res = await axios.post(endpoint, payload, {
-          headers: {
-            Authorization: `Bearer ${user.token}`,
-            'Content-Type': 'application/json',
-            'Idempotency-Key': idempotencyKey,
-            'x-idempotency-key': idempotencyKey,
-          },
-          timeout: networkTimeout,
-        });
+      const res = await axios.post(endpoint, payload, {
+        headers: {
+          Authorization: `Bearer ${user.token}`,
+          'Content-Type': 'application/json',
+          'Idempotency-Key': idempotencyKey,
+          'x-idempotency-key': idempotencyKey,
+        },
+        timeout: networkTimeout,
+      });
 
       if (res.data.success) {
         const responseStatus = String(res.data.status || '').trim().toLowerCase();
@@ -690,6 +842,9 @@ function DataModal({
         setResult({
           success: isFinalSuccess,
           processing: isProcessing,
+          status: responseStatus || (isProcessing ? 'processing' : 'success'),
+          reference: res.data.reference || idempotencyKey,
+          transactionId: res.data.transactionId || '',
           message: isProcessing
             ? res.data.message || `${displayPackageName} is processing`
             : `${displayPackageName} delivered to ${normalizedPhoneNumber}`,
@@ -716,6 +871,9 @@ function DataModal({
         setShowPinPrompt(false);
         setResult({
           success: false,
+          processing: false,
+          status: 'failed',
+          reference: idempotencyKey,
           message: responseMessage,
         });
       }
@@ -730,8 +888,18 @@ function DataModal({
         return false;
       }
 
+      if (
+        err.response?.status === 403 &&
+        /set your transaction pin/i.test(String(msg))
+      ) {
+        purchaseReferenceRef.current = '';
+        setShowPinPrompt(false);
+        onRequireAuth?.('/setup-pin');
+        return false;
+      }
+
       setShowPinPrompt(false);
-      setResult({ success: false, message: msg });
+      setResult({ success: false, processing: false, status: 'failed', reference: idempotencyKey, message: msg });
       return false;
     } finally {
       setProcessing(false);
@@ -887,6 +1055,7 @@ function DataModal({
                     updatePhoneNumber(cleaned);
                     if (isValidNigerianMobileNumber(cleaned)) void validatePhone(cleaned);
                     else {
+                      phoneValidationRequestRef.current += 1;
                       setPhoneError('');
                       setPhoneValidationState({ loading: false, verified: false, label: '' });
                     }
@@ -903,13 +1072,69 @@ function DataModal({
                   maxLength={18}
                   emptyState="No saved beneficiaries match this number"
                 />
-                {phoneError && <div className="text-danger small mt-1">{phoneError}</div>}
-                {Boolean(normalizeNigerianPhoneNumber(phoneNumber)) && !phoneError && (phoneValidationState.loading ? (
-                  <small className="text-muted d-inline-flex gap-1 align-items-center"><Spinner size="sm" /> Validating...</small>
-                ) : phoneValidationState.verified ? (
-                  <small className="service-purchase-phone-verified">verified</small>
-                ) : null)}
+                <div className="d-flex align-items-center justify-content-between gap-2 mt-2">
+                  <div>
+                    {phoneError ? <small className="text-danger">{phoneError}</small> : null}
+                    {!phoneError && phoneValidationState.loading ? (
+                      <small className="text-muted d-inline-flex gap-1 align-items-center"><Spinner size="sm" /> Validating...</small>
+                    ) : null}
+                    {!phoneError && !phoneValidationState.loading && phoneValidationState.verified ? (
+                      <small className="service-purchase-phone-verified">verified</small>
+                    ) : null}
+                  </div>
+                  <Button
+                    color="light"
+                    size="sm"
+                    onClick={() => void validatePhone(phoneNumber)}
+                    disabled={phoneValidationState.loading || processing}
+                  >
+                    {phoneValidationState.loading ? <Spinner size="sm" /> : phoneValidationState.verified ? 'Valid' : phoneError ? 'Retry' : 'Verify'}
+                  </Button>
+                </div>
               </FormGroup>
+
+              <div className="service-purchase-summary mt-3">
+                <div className="d-flex align-items-start justify-content-between gap-2">
+                  <div>
+                    <small className="text-muted d-block">Selected Plan{providerBranding.label ? ` · ${providerBranding.label}` : ''}</small>
+                    <strong>{displayPackageName}</strong>
+                  </div>
+                  {providerBranding.logoUrl ? (
+                    <img
+                      src={providerBranding.logoUrl}
+                      alt={`${providerBranding.label} logo`}
+                      className="purchase-modal-header-logo"
+                      onError={(event) => { event.currentTarget.style.display = 'none'; }}
+                    />
+                  ) : null}
+                </div>
+                {planBadges.length > 0 ? (
+                  <div className="d-flex flex-wrap gap-2" aria-label="Plan features">
+                    {planBadges.map((badge) => (
+                      <span
+                        key={badge.label}
+                        style={{
+                          display: 'inline-flex',
+                          alignItems: 'center',
+                          padding: '0.2rem 0.55rem',
+                          border: `1px solid ${badge.border}`,
+                          borderRadius: '999px',
+                          backgroundColor: badge.bg,
+                          color: badge.text,
+                          fontSize: '0.7rem',
+                          fontWeight: 700,
+                        }}
+                      >
+                        {badge.label}
+                      </span>
+                    ))}
+                  </div>
+                ) : null}
+                <div className="service-purchase-summary-row">
+                  <span>Plan amount</span>
+                  <strong>{formatToNaira(displayPrice)}</strong>
+                </div>
+              </div>
 
               <label className={`service-purchase-points-option mt-3${usePoints ? ' is-selected' : ''}`}>
                 <input type="checkbox" checked={usePoints} onChange={(event) => setUsePoints(event.target.checked)} aria-label="Use Kuku Points" />
@@ -922,13 +1147,6 @@ function DataModal({
               </label>
 
               <div className="service-purchase-summary mt-3">
-                <div className="service-purchase-summary-row">
-                  <span>Selected Plan: {displayPackageName || '—'}</span>
-                </div>
-                <div className="service-purchase-summary-row">
-                  <span>Plan amount</span>
-                  <strong>{formatToNaira(displayPrice)}</strong>
-                </div>
                 {usePoints && (
                   <div className="service-purchase-summary-row">
                     <span>Points discount</span>
@@ -1051,8 +1269,8 @@ function DataModal({
 
         <ModalBody>
           Buy <strong>{displayPackageName}</strong> for{' '}
-          <strong>{formatToNaira(displayPrice)}</strong> to{' '}
-          <strong>{phoneNumber}</strong>?
+          <strong>{formatToNaira(payableAmount)}</strong> to{' '}
+          <strong>{normalizeNigerianPhoneNumber(phoneNumber)}</strong>?
           {usageNotice && (
             <Alert
               color={usageNotice.tone === 'warning' ? 'warning' : 'info'}
@@ -1060,6 +1278,11 @@ function DataModal({
             >
               <strong>{usageNotice.label}</strong>
               <div className="small mt-2">{usageNotice.message}</div>
+            </Alert>
+          )}
+          {isInsufficientBalance && (
+            <Alert color="danger" className="mt-3 mb-0">
+              Insufficient balance. You need {formatToNaira(payableAmount - Number(walletBalance || 0))} more.
             </Alert>
           )}
         </ModalBody>
