@@ -16,7 +16,7 @@ export function formatNaira(amount) {
     style: "currency",
     currency: "NGN",
     minimumFractionDigits: 0,
-    maximumFractionDigits: 2,
+    maximumFractionDigits: 0,
   }).format(amount);
 }
 
@@ -1597,6 +1597,7 @@ export function formatToNaira(amount) {
   const formatter = new Intl.NumberFormat('en-NG', {
     style: 'currency',
     currency: 'NGN',
+    maximumFractionDigits: 0,
   });
 
   return formatter.format(amount);

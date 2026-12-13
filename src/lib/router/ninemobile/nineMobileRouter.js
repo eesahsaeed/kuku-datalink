@@ -854,7 +854,7 @@ function buildInsufficientBalancePayload(currentBalance, requiredAmount) {
     code: 'INSUFFICIENT_WALLET_BALANCE',
     message:
       shortfall > 0
-        ? `Insufficient wallet balance. Need NGN ${shortfall.toFixed(2)} more.`
+        ? `Insufficient wallet balance. Need NGN ${Math.round(shortfall).toLocaleString('en-NG')} more.`
         : 'Insufficient wallet balance',
     walletBalance: normalizedBalance.toFixed(2),
     requiredAmount: normalizedRequired.toFixed(2),
@@ -899,22 +899,24 @@ async function validateTransactionPin(user, pin) {
   return { success: true };
 }
 
-async function saveBeneficiary(user, phone, session) {
+async function saveBeneficiary(user, phone, session, recipientName) {
   if (!phone || !user?._id) return;
 
   try {
-    await User.updateOne(
-      { _id: user._id },
-      {
-        $addToSet: {
-          phoneNumberBeneficiaries: {
-            phoneNumber: phone,
-            name: String(user.fullName || '').trim(),
-          },
-        },
-      },
+    const name = String(recipientName || '').trim() || 'Unknown';
+    const updateResult = await User.updateOne(
+      { _id: user._id, 'phoneNumberBeneficiaries.phoneNumber': phone },
+      { $set: { 'phoneNumberBeneficiaries.$.name': name } },
       { session }
     );
+
+    if (!updateResult.matchedCount) {
+      await User.updateOne(
+        { _id: user._id },
+        { $addToSet: { phoneNumberBeneficiaries: { phoneNumber: phone, name } } },
+        { session }
+      );
+    }
   } catch (error) {
     if (!String(error?.message || '').includes('E11000')) {
       console.warn('[nineMobileRouter] Beneficiary save failed:', error.message);
@@ -1078,6 +1080,7 @@ router.post('/purchase-data', authMiddleware, async (req, res) => {
       package_code,
       reference,
       package_name,
+      recipient_name,
       amount,
       transactionPin,
     } = req.body;
@@ -1353,7 +1356,7 @@ router.post('/purchase-data', authMiddleware, async (req, res) => {
       { session }
     );
 
-    await saveBeneficiary(user, phone_number, session);
+    await saveBeneficiary(user, phone_number, session, recipient_name);
 
     // Preserve configured plan pricing for accounting consistency.
     // Provider-reported commission is kept in providerResponse for diagnostics.

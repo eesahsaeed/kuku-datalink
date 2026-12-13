@@ -542,7 +542,8 @@
 }
 
 .service-purchase-balance-row {
-  align-items: center;
+  flex-direction: row;
+  align-items: stretch;
   row-gap: 0.75rem;
 }
 
@@ -567,6 +568,24 @@
   background: #fff;
   cursor: pointer;
 }
+.service-purchase-order-card {
+  display: grid;
+  gap: .8rem;
+  padding: 1rem;
+  border: 1px solid #dde2ea;
+  border-radius: .85rem;
+  background: #fff;
+  box-shadow: 0 6px 18px rgba(15, 23, 42, .06);
+}
+.service-purchase-order-card .service-purchase-summary {
+  margin: 0 !important;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+}
+.service-purchase-order-card .service-purchase-points-option { margin: 0 !important; }
 
 .service-purchase-points-option.is-selected {
   border-color: #f2ddaa;
@@ -762,7 +781,7 @@
   }
 
   .service-purchase-balance-row {
-    flex-direction: column;
+    flex-direction: row;
     align-items: stretch;
   }
 
@@ -1613,7 +1632,7 @@
 
 .aui-ticket-composer-send:disabled {
   background: #e2e8f0;
-  color: #94a3b8;
+  color: #f59e0b;
   border-color: #e2e8f0;
 }
 
@@ -2470,6 +2489,7 @@
   font-weight: 600;
   color: #334155;
 }
+.kuku-combobox-label.is-hidden { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0; }
 
 .kuku-combobox-field {
   position: relative;
@@ -2505,6 +2525,7 @@
 
 .kuku-combobox-popover {
   width: var(--trigger-width);
+  z-index: 2000;
 }
 
 .kuku-combobox-list {
@@ -4539,6 +4560,50 @@ body.auth-edge-to-edge #root {
   font-weight: 550;
 }
 
+.wallet-card-bank-button {
+  align-self: flex-start;
+  border-radius: 999px !important;
+  color: #145df5 !important;
+  font-weight: 600 !important;
+}
+
+.wallet-card-points,
+.wallet-card-controls,
+.wallet-card-points-label {
+  display: flex;
+  align-items: center;
+}
+
+.wallet-card-points {
+  justify-content: space-between;
+  gap: 0.75rem;
+  border-top: 1px solid rgba(255, 255, 255, 0.35);
+  padding-top: 0.9rem;
+  margin-top: 1rem;
+  color: white;
+}
+
+.wallet-card-points-label { gap: 0.55rem; font-weight: 600; }
+.wallet-card-points-label i { color: #f2c94c; }
+.wallet-card-controls { gap: 0.5rem; }
+.wallet-card-icon-button {
+  color: white !important;
+  width: 2.1rem;
+  height: 2.1rem;
+  padding: 0 !important;
+  border-radius: 50% !important;
+  background: rgba(255, 255, 255, 0.14) !important;
+}
+.wallet-points-pill {
+  padding: 0.4rem 0.85rem;
+  border-radius: 999px;
+  background: #fff;
+  color: #111827;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+.wallet-points-pill small { color: #6b7280; font-size: 0.65rem; }
+
 .wallet-section-card {
   border-radius: 7px !important;
 }
@@ -4881,7 +4946,36 @@ body.auth-edge-to-edge #root {
   background: var(--kuku-orb-mid);
 }
 .service-purchase-balance-card .text-muted { color: #bfd3ff !important; }
-.service-purchase-balance-card h5 { color: #fff; font-size: 1.5rem; }
+.service-purchase-balance-card .wallet-card-balance-label { display: inline-block; margin-bottom: .35rem; color: rgba(230, 239, 255, .78) !important; font-size: .75rem; font-weight: 700; letter-spacing: .12em; text-transform: uppercase; }
+.service-purchase-balance-card h5.wallet-balance-amount { color: #fff; font-size: clamp(1.65rem, 4vw, 2rem); font-weight: 750 !important; letter-spacing: -.045em; line-height: 1.12; font-variant-numeric: tabular-nums; text-shadow: 0 1px 1px rgba(7, 18, 48, .12); }
+.wallet-card-badges { display: flex; flex-direction: column; align-items: flex-end; gap: .45rem; }
+.wallet-card-pill { display: inline-flex !important; align-items: center; justify-content: center; gap: .4rem; border: 1px solid rgba(255,255,255,.3) !important; border-radius: 999px !important; padding: .35rem .65rem !important; color: #fff !important; background: rgba(255,255,255,.13) !important; font-size: .75rem; white-space: nowrap; }
+.wallet-card-footer,.wallet-card-actions { display: flex; align-items: center; }
+.wallet-card-footer { justify-content: space-between; gap: .6rem; border-top: 1px solid rgba(255,255,255,.35); padding-top: .7rem; margin-top: .8rem; color: #fff; font-weight: 600; }
+.wallet-card-footer > span i { color: #f2c94c; margin-right: .4rem; }
+.wallet-card-points-label { gap: .55rem; }
+.points-gold-icon { display: inline-flex; width: 30px; height: 30px; flex: 0 0 30px; align-items: center; justify-content: center; border: 1.5px solid #e5b83b; border-radius: 50%; background: rgba(229, 184, 59, .16); }
+.points-gold-icon i { color: #f2c94c; }
+.wallet-card-actions { gap: .4rem; }
+.wallet-card-icon { width: 2.7rem; height: 2.7rem; padding: 0 !important; border-radius: 50% !important; color: #fff !important; background: rgba(255,255,255,.15) !important; }
+.wallet-card-points-value { background: #fff !important; border: 0 !important; border-radius: 999px !important; color: #111827 !important; padding: .35rem .7rem !important; font-weight: 800 !important; white-space: nowrap; cursor: pointer; }
+.wallet-card-points-value small { color: #6b7280; font-size: .65rem; }
+.service-purchase-modal input,
+.service-purchase-modal .kuku-combobox-input { background-color: transparent !important; }
+.service-purchase-modal .kuku-combobox-field.has-prefix .kuku-combobox-input { background: transparent !important; }
+.kuku-combobox-field { position: relative; display: flex; align-items: center; }
+.kuku-combobox-input { flex: 1; padding-right: 3rem !important; }
+.kuku-combobox-input:has(+ .kuku-combobox-suffix) { padding-right: 4.5rem !important; }
+.kuku-combobox-prefix { position: absolute; left: .65rem; display: inline-flex; align-items: center; justify-content: center; z-index: 2; }
+.kuku-combobox-prefix-logo { display: block; width: 1.65rem; height: 1.65rem; object-fit: contain; border-radius: .3rem; }
+.kuku-combobox-prefix .fa-phone { color: #64748b; }
+.kuku-combobox-field.has-prefix .kuku-combobox-input { padding-left: 2.7rem !important; }
+.kuku-combobox-suffix { position: absolute; right: .65rem; display: inline-flex; align-items: center; justify-content: center; z-index: 2; }
+.phone-verify-suffix,.phone-verify-status { display: inline-flex !important; align-items: center; justify-content: center; gap: .3rem; white-space: nowrap; font-size: .75rem; font-weight: 700; }
+.phone-verify-suffix { padding: .25rem !important; color: #145df5 !important; background: transparent !important; }
+.phone-verify-suffix.is-retry { color: #b42318 !important; }
+.phone-verify-status { color: #475569; }
+.phone-verify-status.is-verified { color: #16834a; }
 .service-purchase-points-icon {
   width: 2.25rem;
   height: 2.25rem;
@@ -4890,9 +4984,13 @@ body.auth-edge-to-edge #root {
   align-items: center;
   justify-content: center;
   border-radius: 0.55rem;
+  background: #eef0f3;
+  color: #94a3b8;
+  font-size: 1.15rem;
+}
+.service-purchase-points-option.is-selected .service-purchase-points-icon {
   background: linear-gradient(145deg, #fff4d8, #ffe9b1);
   color: #f59e0b;
-  font-size: 1.15rem;
 }
 .service-purchase-secured-copy {
   width: 100%;
@@ -4907,4 +5005,36 @@ body.auth-edge-to-edge #root {
 }
 .service-purchase-modal-footer:has(.service-purchase-secured-copy) {
   flex-wrap: wrap;
+}
+
+/* Give all web dialogs a large, viewport-safe layout. */
+.modal.show > .modal-dialog:not([class*='modal-fullscreen']) {
+  width: min(800px, calc(100vw - 2rem)) !important;
+  max-width: min(800px, calc(100vw - 2rem)) !important;
+  max-height: calc(100vh - 2rem);
+  max-height: calc(100dvh - 2rem);
+}
+
+.modal.show > .modal-dialog .modal-content {
+  width: 100% !important;
+  max-height: calc(100vh - 2rem);
+  max-height: calc(100dvh - 2rem);
+}
+
+.modal.show > .modal-dialog .modal-body {
+  min-height: 0;
+  overflow-y: auto;
+}
+
+.ra-modal-overlay > .ra-modal-shell {
+  width: min(800px, calc(100vw - 2rem)) !important;
+  max-width: min(800px, calc(100vw - 2rem)) !important;
+  max-height: calc(100vh - 2rem) !important;
+  max-height: calc(100dvh - 2rem) !important;
+}
+
+.ra-modal-overlay > .ra-modal-shell .ra-modal-content {
+  width: 100% !important;
+  max-height: calc(100vh - 2rem) !important;
+  max-height: calc(100dvh - 2rem) !important;
 }

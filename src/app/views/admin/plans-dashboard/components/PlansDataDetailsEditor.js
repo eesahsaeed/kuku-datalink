@@ -285,12 +285,12 @@ const getRowDurationGroup = (row = {}) =>
 const formatMoney = (value = 0) => {
   const numericValue = Number(value || 0);
   if (!Number.isFinite(numericValue)) {
-    return '\u20A60.00';
+    return '\u20A60';
   }
 
   return `\u20A6${numericValue.toLocaleString('en-NG', {
-    minimumFractionDigits: 2,
-    maximumFractionDigits: 2,
+    minimumFractionDigits: 0,
+    maximumFractionDigits: 0,
   })}`;
 };
 

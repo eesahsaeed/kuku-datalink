@@ -1468,7 +1468,7 @@ function buildInsufficientBalanceMessage(currentBalance, requiredAmount) {
   const shortfall = toMoneyNumber(requiredAmount - currentBalance, 0);
 
   if (shortfall > 0) {
-    return `Insufficient wallet balance. Need NGN ${shortfall.toFixed(2)} more.`;
+    return `Insufficient wallet balance. Need NGN ${Math.round(shortfall).toLocaleString('en-NG')} more.`;
   }
 
   return 'Insufficient wallet balance';
@@ -1873,23 +1873,31 @@ function emitAdminPurchaseEvents(
 // -------------------------------------------------------------
 // HELPER: SAVE BENEFICIARY (still in User schema)
 // -------------------------------------------------------------
-async function saveBeneficiary(user, phone, session) {
+async function saveBeneficiary(user, phone, session, recipientName) {
   if (!phone || !user?._id) return;
 
   try {
-    // -------------------------------------------------------------
-    await User.updateOne(
+    const name = String(recipientName || '').trim() || 'Unknown';
+    const updateResult = await User.updateOne(
+      { _id: user._id, 'phoneNumberBeneficiaries.phoneNumber': phone },
+      { $set: { 'phoneNumberBeneficiaries.$.name': name } },
+      { session }
+    );
+
+    if (!updateResult.matchedCount) {
+      await User.updateOne(
       { _id: user._id },
       {
         $addToSet: {
           phoneNumberBeneficiaries: {
             phoneNumber: phone,
-            name: String(user.fullName || '').trim(),
+            name,
           },
         },
       },
-      { session } // important when inside transaction
-    );
+      { session }
+      );
+    }
   } catch (err) {
     // Only log if it's not the expected "already exists" case
     if (!err.message.includes('E11000')) {
@@ -3029,6 +3037,7 @@ router.post('/purchase-data', authMiddleware, async (req, res) => {
       package_code,
       reference,
       package_name,
+      recipient_name,
       transactionPin,
     } = req.body;
 
@@ -3417,7 +3426,7 @@ router.post('/purchase-data', authMiddleware, async (req, res) => {
       { session }
     );
 
-    await saveBeneficiary(user, phone_number, session);
+    await saveBeneficiary(user, phone_number, session, recipient_name);
 
     // Preserve configured plan pricing for accounting consistency.
     // Provider-reported commission is kept in providerResponse for diagnostics.
@@ -3634,7 +3643,7 @@ router.post('/purchase-airtime', authMiddleware, async (req, res) => {
   let purchaseIdempotencyKey = '';
 
   try {
-    const { phone_number, provider_code, amount, reference, transactionPin } =
+    const { phone_number, provider_code, amount, reference, transactionPin, recipient_name } =
       req.body;
 
     if (!phone_number || !provider_code || !amount) {
@@ -3968,7 +3977,7 @@ router.post('/purchase-airtime', authMiddleware, async (req, res) => {
       { session }
     );
 
-    await saveBeneficiary(user, phone_number, session);
+    await saveBeneficiary(user, phone_number, session, recipient_name);
 
     internalTx.status = 'success';
     internalTx.completedAt = new Date();

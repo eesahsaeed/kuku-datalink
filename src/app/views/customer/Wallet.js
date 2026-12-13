@@ -36,12 +36,11 @@ const NairaWallet = () => {
   const formatAsNaira = (amount) => {
     const num =
       typeof amount === 'string' ? parseFloat(amount) : Number(amount || 0);
-    const hasFraction = !Number.isInteger(num);
     return new Intl.NumberFormat('en-NG', {
       style: 'currency',
       currency: 'NGN',
-      minimumFractionDigits: hasFraction ? 2 : 0,
-      maximumFractionDigits: 2,
+      minimumFractionDigits: 0,
+      maximumFractionDigits: 0,
     }).format(num);
   };
 
@@ -273,8 +272,8 @@ const NairaWallet = () => {
                 {transactions.length === 0
                   ? 'No transactions to show'
                   : `Showing ${filteredTransactions.length} of ${
-                      transactions.length
-                    } transactions`}
+                    transactions.length
+                  } transactions`}
               </div>
 
               {transactions.length === 0 ? (

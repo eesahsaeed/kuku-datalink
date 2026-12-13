@@ -31,6 +31,10 @@ export default function NaturalComboBox({
   maxLength,
   description,
   emptyState = 'No saved options found',
+  suffix,
+  prefix,
+  popoverPlacement = 'bottom',
+  hideLabel = false,
 }) {
   const visibleItems = React.useMemo(() => {
     const query = String(inputValue || '')
@@ -68,23 +72,25 @@ export default function NaturalComboBox({
         }
       }}
     >
-      <Label className="kuku-combobox-label" htmlFor={id}>
+      <Label className={`kuku-combobox-label${hideLabel ? ' is-hidden' : ''}`} htmlFor={id}>
         {label}
       </Label>
-      <div className="kuku-combobox-field">
+      <div className={`kuku-combobox-field${prefix ? ' has-prefix' : ''}`}>
+        {prefix ? <span className="kuku-combobox-prefix">{prefix}</span> : null}
         <Input
           id={id}
           className="kuku-combobox-input"
           placeholder={placeholder}
           maxLength={maxLength}
         />
+        {suffix ? <span className="kuku-combobox-suffix">{suffix}</span> : null}
       </div>
       {description ? (
         <Text slot="description" className="kuku-combobox-help">
           {description}
         </Text>
       ) : null}
-      <Popover className="kuku-combobox-popover" offset={8}>
+      <Popover className="kuku-combobox-popover" offset={8} placement={popoverPlacement}>
         <ListBox
           className="kuku-combobox-list"
           renderEmptyState={() => (

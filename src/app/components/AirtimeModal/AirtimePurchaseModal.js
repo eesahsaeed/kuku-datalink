@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   Button,
   Modal,
@@ -10,21 +10,19 @@ import {
   Label,
   Alert,
   Spinner,
-  Row,
-  Col,
 } from 'components/ui/primitives';
 import NaturalComboBox from 'components/NaturalComboBox/NaturalComboBox';
 import axios from 'axios';
 import CelebrationConfetti from 'components/CelebrationConfetti/CelebrationConfetti';
+import WalletBalanceCard from 'constants/WalletBalanceCard'; // adjust path
+
 import { getFriendlyPurchaseErrorMessage } from '../../utils/purchaseErrors';
 import { validateAidapayRecipient } from '../../utils/aidapayValidation';
 import {
   clearPendingAuthRedirect,
-  detectNigerianMobileNetwork,
   getUser,
   formatToNaira,
   isValidNigerianMobileNumber,
-  networkProviderMatchesPhone,
   networkTimeout,
   normalizeNigerianPhoneNumber,
   normalizePhoneInputValue,
@@ -53,14 +51,16 @@ const AirtimePurchase = ({
   onRequireAuth,
   onPurchaseSuccess,
 }) => {
-  const [modal, setModal] = useState(isOpen);
-  const [phoneNumber, setPhoneNumber] = useState(''); // always string
+  const [phoneNumber, setPhoneNumber] = useState('');
+  const [recipientName, setRecipientName] = useState('Unknown');
   const [phoneError, setPhoneError] = useState('');
-  const [detectedNetwork, setDetectedNetwork] = useState('');
+  const [phoneVerified, setPhoneVerified] = useState(false);
   const [phoneValidationLoading, setPhoneValidationLoading] = useState(false);
   const phoneValidationRequestRef = React.useRef(0);
+
   const [airtimeAmount, setAirtimeAmount] = useState('');
   const [walletBalance, setWalletBalance] = useState(null);
+  const [rewardPoints, setRewardPoints] = useState(null);
   const [balanceLoading, setBalanceLoading] = useState(true);
   const [status, setStatus] = useState(null);
   const [message, setMessage] = useState('');
@@ -71,7 +71,6 @@ const AirtimePurchase = ({
   const [pinPromptError, setPinPromptError] = useState('');
   const pinFieldsRef = React.useRef(null);
   const purchaseReferenceRef = React.useRef('');
-
   const [showConfetti, setShowConfetti] = useState(false);
 
   const provider = airtimeProviders?.[networkProvider] || null;
@@ -87,28 +86,21 @@ const AirtimePurchase = ({
     (amount) => amount >= minimumAmount && amount <= maximumAmount
   );
 
-  useEffect(() => {
-    setModal(isOpen);
-    if (isOpen) {
-      fetchWalletBalance();
-      fetchBeneficiaries();
-    } else {
-      resetForm();
-    }
-  }, [isOpen]);
+  const createAirtimeReference = () => {
+    const suffix =
+      (typeof crypto !== 'undefined' &&
+        crypto.randomUUID?.()?.slice(0, 8)?.toUpperCase()) ||
+      Math.random().toString(36).slice(2, 10).toUpperCase();
+    return `AIR-${Date.now()}-${suffix}`;
+  };
 
   useEffect(() => {
     if (typeof window === 'undefined') return undefined;
-
-    const handleBeneficiarySync = () => {
-      fetchBeneficiaries();
-    };
-
+    const handleBeneficiarySync = () => fetchBeneficiaries();
     window.addEventListener(
       PHONE_BENEFICIARIES_UPDATED_EVENT,
       handleBeneficiarySync
     );
-
     return () => {
       window.removeEventListener(
         PHONE_BENEFICIARIES_UPDATED_EVENT,
@@ -116,6 +108,16 @@ const AirtimePurchase = ({
       );
     };
   }, []);
+
+  useEffect(() => {
+    if (isOpen) {
+      fetchWalletBalance();
+      fetchBeneficiaries();
+      fetchRewardPoints();
+    } else {
+      resetForm();
+    }
+  }, [isOpen]);
 
   useEffect(() => {
     const nextPhone = normalizePhoneInputValue(draftState?.phoneNumber || '');
@@ -127,7 +129,7 @@ const AirtimePurchase = ({
         validatePhone(nextPhone);
       } else {
         setPhoneError('');
-        setDetectedNetwork('');
+        setPhoneVerified(false);
       }
     }
 
@@ -139,7 +141,8 @@ const AirtimePurchase = ({
   const resetForm = () => {
     setPhoneNumber('');
     setPhoneError('');
-    setDetectedNetwork('');
+    setPhoneVerified(false);
+    phoneValidationRequestRef.current += 1;
     setAirtimeAmount('');
     setStatus(null);
     setMessage('');
@@ -147,25 +150,39 @@ const AirtimePurchase = ({
     setShowConfetti(false);
     setPinPromptError('');
     purchaseReferenceRef.current = '';
-    onDraftChange?.({
-      phoneNumber: '',
-      amount: '',
-    });
+    onDraftChange?.({ phoneNumber: '', amount: '' });
   };
 
   const toggle = () => {
-    toggleModal();
+    toggleModal?.();
     setShowConfetti(false);
     setPinPromptError('');
   };
 
   const isIncorrectPinError = (errorMessage = '', statusCode = 0) => {
     const normalizedMessage = String(errorMessage || '').toLowerCase();
-
     return (
       statusCode === 403 &&
       normalizedMessage.includes('incorrect transaction pin')
     );
+  };
+
+  const fetchRewardPoints = async () => {
+    const user = getUser();
+    if (!user?.token) {
+      setRewardPoints(0);
+      return;
+    }
+    try {
+      const res = await axios.get('/api/reward/points', {
+        headers: { Authorization: `Bearer ${user.token}` },
+        timeout: networkTimeout,
+      });
+      const points = Number(res.data?.data?.points);
+      setRewardPoints(Number.isFinite(points) ? points : 0);
+    } catch {
+      setRewardPoints(null);
+    }
   };
 
   const fetchWalletBalance = async ({ force = false } = {}) => {
@@ -188,7 +205,7 @@ const AirtimePurchase = ({
 
     setBalanceLoading(true);
     try {
-      const res = await axios.get(`/api/wallet/me`, {
+      const res = await axios.get('/api/wallet/me', {
         headers: { Authorization: `Bearer ${user.token}` },
         timeout: networkTimeout,
       });
@@ -199,7 +216,7 @@ const AirtimePurchase = ({
       } else {
         setWalletBalance('Unavailable');
       }
-    } catch (err) {
+    } catch {
       setWalletBalance('Error loading balance');
     } finally {
       setBalanceLoading(false);
@@ -222,7 +239,7 @@ const AirtimePurchase = ({
 
     setBeneficiariesLoading(true);
     try {
-      const res = await axios.get(`/api/wallet/beneficiaries`, {
+      const res = await axios.get('/api/wallet/beneficiaries', {
         headers: { Authorization: `Bearer ${user.token}` },
         timeout: networkTimeout,
       });
@@ -249,35 +266,45 @@ const AirtimePurchase = ({
     const cleaned = normalizeNigerianPhoneNumber(number);
 
     if (!cleaned || !isValidNigerianMobileNumber(cleaned)) {
+      phoneValidationRequestRef.current += 1;
       setPhoneError(
         'Enter a valid Nigerian mobile number. You can use 080..., 803..., or 234803....'
       );
-      setDetectedNetwork('');
+      setPhoneVerified(false);
       setPhoneValidationLoading(false);
       return false;
     }
 
-    const matched = detectNigerianMobileNetwork(cleaned);
-
-    setDetectedNetwork(matched || '');
-
-    if (matched && !networkProviderMatchesPhone(cleaned, selectedProviderCode)) {
-      setPhoneError('This phone number does not belong to the selected network.');
-      setPhoneValidationLoading(false);
-      return false;
-    }
-
+    setPhoneVerified(false);
     setPhoneError('');
     const requestId = ++phoneValidationRequestRef.current;
     setPhoneValidationLoading(true);
-    const verification = await validateAidapayRecipient(selectedProviderCode, cleaned);
-    if (requestId !== phoneValidationRequestRef.current) return false;
-    setPhoneValidationLoading(false);
-    if (!verification?.success || verification?.verified === false) {
-      setPhoneError(verification?.message || 'Unable to verify this phone number right now.');
+
+    try {
+      const verification = await validateAidapayRecipient(
+        selectedProviderCode,
+        cleaned
+      );
+      if (requestId !== phoneValidationRequestRef.current) return false;
+      if (!verification?.success || verification?.verified === false) {
+        setPhoneError(
+          verification?.message ||
+            'Unable to verify this phone number right now.'
+        );
+        return false;
+      }
+      setPhoneVerified(true);
+      return true;
+    } catch {
+      if (requestId === phoneValidationRequestRef.current) {
+        setPhoneError('Unable to verify this phone number right now.');
+      }
       return false;
+    } finally {
+      if (requestId === phoneValidationRequestRef.current) {
+        setPhoneValidationLoading(false);
+      }
     }
-    return true;
   };
 
   const handlePurchase = async () => {
@@ -296,7 +323,6 @@ const AirtimePurchase = ({
       setPhoneError(`Minimum ${formatToNaira(minimumAmount)}`);
       return;
     }
-
     if (amountNum > maximumAmount) {
       setPhoneError(`Maximum ${formatToNaira(maximumAmount)}`);
       return;
@@ -316,11 +342,7 @@ const AirtimePurchase = ({
 
     setPinPromptError('');
     purchaseReferenceRef.current =
-      purchaseReferenceRef.current ||
-      `AIR-${Date.now()}-${
-        crypto.randomUUID?.()?.slice(0, 8)?.toUpperCase() ||
-        Math.random().toString(36).slice(2, 10)
-      }`;
+      purchaseReferenceRef.current || createAirtimeReference();
     setShowPinPrompt(true);
   };
 
@@ -330,6 +352,7 @@ const AirtimePurchase = ({
     resetForm();
     fetchWalletBalance({ force: true });
     fetchBeneficiaries({ force: true });
+    fetchRewardPoints();
   };
 
   const handlePinStepBack = () => {
@@ -352,12 +375,9 @@ const AirtimePurchase = ({
     const amountNum = Number(airtimeAmount);
     const normalizedPhoneNumber = normalizeNigerianPhoneNumber(phoneNumber);
     const idempotencyKey =
-      purchaseReferenceRef.current ||
-      `AIR-${Date.now()}-${
-        crypto.randomUUID?.()?.slice(0, 8)?.toUpperCase() ||
-        Math.random().toString(36).slice(2, 10)
-      }`;
+      purchaseReferenceRef.current || createAirtimeReference();
     purchaseReferenceRef.current = idempotencyKey;
+
     setStatus('processing');
     setMessage('');
     setPinPromptError('');
@@ -365,6 +385,7 @@ const AirtimePurchase = ({
     try {
       const payload = {
         phone_number: normalizedPhoneNumber,
+        recipient_name: recipientName || 'Unknown',
         provider_code: provider.provider_code,
         amount: amountNum,
         transactionPin,
@@ -372,7 +393,14 @@ const AirtimePurchase = ({
         idempotency_key: idempotencyKey,
       };
 
-      const res = await axios.post(`/api/purchase/purchase-airtime`, payload, {
+      const endpoint =
+        selectedProviderCode.includes('9mobile') ||
+        selectedProviderCode.includes('t2mobile') ||
+        selectedProviderCode.includes('etisalat')
+          ? '/api/9mobile/purchase-airtime'
+          : '/api/purchase/purchase-airtime';
+
+      const res = await axios.post(endpoint, payload, {
         headers: {
           Authorization: `Bearer ${user.token}`,
           'Content-Type': 'application/json',
@@ -389,30 +417,34 @@ const AirtimePurchase = ({
         setPinPromptError('');
         setStatus('success');
         setMessage(
-          `${formatToNaira(amountNum)} airtime sent to ${normalizedPhoneNumber}! (You paid ${formatToNaira(amountToPay)})`
+          `${formatToNaira(
+            amountNum
+          )} airtime sent to ${normalizedPhoneNumber}! (You paid ${formatToNaira(
+            amountToPay
+          )})`
         );
         setShowConfetti(true);
         fetchWalletBalance({ force: true });
         fetchBeneficiaries({ force: true });
+        fetchRewardPoints();
         dispatchPhoneBeneficiariesUpdated();
       } else {
         const responseMessage = res.data?.message || 'Purchase failed';
-
         if (isIncorrectPinError(responseMessage, 403)) {
           setStatus(null);
           purchaseReferenceRef.current = '';
           setPinPromptError(responseMessage);
           return false;
         }
-
         setShowPinPrompt(false);
         setStatus('error');
         setMessage(responseMessage);
       }
     } catch (err) {
       let msg = getFriendlyPurchaseErrorMessage(err);
-      if (err.response?.status === 401)
+      if (err.response?.status === 401) {
         msg = 'Session expired. Please login again.';
+      }
 
       if (isIncorrectPinError(msg, err.response?.status)) {
         setStatus(null);
@@ -433,10 +465,18 @@ const AirtimePurchase = ({
   const isFormValid =
     Boolean(normalizeNigerianPhoneNumber(phoneNumber)) &&
     !phoneError &&
+    phoneVerified &&
+    !phoneValidationLoading &&
+    !balanceLoading &&
     faceValue >= minimumAmount &&
     faceValue <= maximumAmount &&
     !!networkProvider &&
     !beneficiariesLoading;
+
+  const handleWalletRefresh = () => {
+    fetchWalletBalance({ force: true });
+    fetchRewardPoints();
+  };
 
   const renderBody = () => {
     if (showPinPrompt && status !== 'success' && status !== 'error') {
@@ -477,12 +517,13 @@ const AirtimePurchase = ({
       );
     }
 
-    if (status === 'error')
+    if (status === 'error') {
       return (
         <Alert color="danger" className="m-3">
           {message}
         </Alert>
       );
+    }
 
     if (status === 'processing') {
       return (
@@ -495,102 +536,14 @@ const AirtimePurchase = ({
 
     return (
       <div className="p-3">
-        <h5 className="mb-4 text-center fw-bold">
-          Buy {networkProvider?.toUpperCase() || ''} Airtime
-        </h5>
-
-        <div className="mb-4 p-3 bg-light rounded border">
-          <Row>
-            <Col>
-              <small className="text-muted">Wallet Balance</small>
-
-              {balanceLoading ? (
-                <div className="mt-1">
-                  <Spinner size="sm"> </Spinner> Loading...
-                </div>
-              ) : (
-                <h5 className="fw-bold mb-0">
-                  {typeof walletBalance === 'number'
-                    ? formatToNaira(walletBalance)
-                    : walletBalance}
-                </h5>
-              )}
-            </Col>
-
-            <Col className="modal-refresh-col">
-              <Button
-                className="wallet-balance-refresh-btn"
-                disabled={balanceLoading}
-                onClick={() => fetchWalletBalance({ force: true })}
-              >
-                {balanceLoading ? (
-                  <Spinner size="sm" className="mr-1" />
-                ) : (
-                  <i className="tim-icons icon-refresh-01 mr-1" />
-                )}{' '}
-                {balanceLoading ? 'Refreshing...' : 'Refresh'}
-              </Button>
-              </Col>
-            </Row>
-          </div>
+        <WalletBalanceCard
+          walletBalance={walletBalance}
+          balanceLoading={balanceLoading}
+          rewardPoints={rewardPoints}
+          onRefresh={handleWalletRefresh}
+        />
 
         <Form>
-          <FormGroup>
-            <NaturalComboBox
-              id="phone-typeahead-data"
-              label="Recipient Phone"
-              placeholder="080xxxxxxxx"
-              inputValue={phoneNumber}
-              onInputChange={(text) => {
-                const cleaned = normalizePhoneInputValue(text);
-                setPhoneNumber(cleaned);
-                onDraftChange?.({
-                  phoneNumber: cleaned,
-                  amount: airtimeAmount,
-                });
-
-                if (isValidNigerianMobileNumber(cleaned)) {
-                  void validatePhone(cleaned);
-                } else {
-                  setPhoneError('');
-                  setDetectedNetwork('');
-                  setPhoneValidationLoading(false);
-                }
-              }}
-              items={beneficiaries}
-              getKey={(item) => item.phoneNumber || item.label}
-              getLabel={(item) => item.phoneNumber || item.label}
-                  getDescription={(item) => item.name || ''}
-              onSelectionChange={(item) => {
-                const value = normalizePhoneInputValue(
-                  item.phoneNumber || item.label || ''
-                );
-                setPhoneNumber(value);
-                onDraftChange?.({
-                  phoneNumber: value,
-                  amount: airtimeAmount,
-                });
-                void validatePhone(value);
-              }}
-              maxLength={18}
-                          emptyState="No saved beneficiaries match this number"
-                        />
-            {phoneError && (
-              <div className="text-danger small mt-1">{phoneError}</div>
-            )}
-            {Boolean(normalizeNigerianPhoneNumber(phoneNumber)) &&
-              !phoneError &&
-              (phoneValidationLoading ? (
-                <small className="text-muted d-inline-flex align-items-center gap-1">
-                  <Spinner size="sm" /> Verifying...
-                </small>
-              ) : detectedNetwork ? (
-                <small className="text-success d-block mt-1">
-                  verified
-                </small>
-              ) : null)}
-          </FormGroup>
-
           <FormGroup className="mt-4">
             <Label>Amount (Recipient Gets)</Label>
             <div className="airtime-quick-suggestions">
@@ -605,10 +558,7 @@ const AirtimePurchase = ({
                   onClick={() => {
                     const value = String(amt);
                     setAirtimeAmount(value);
-                    onDraftChange?.({
-                      phoneNumber,
-                      amount: value,
-                    });
+                    onDraftChange?.({ phoneNumber, amount: value });
                   }}
                 >
                   {formatToNaira(amt)}
@@ -626,10 +576,7 @@ const AirtimePurchase = ({
               onChange={(e) => {
                 const value = e.target.value.replace(/\D/g, '');
                 setAirtimeAmount(value);
-                onDraftChange?.({
-                  phoneNumber,
-                  amount: value,
-                });
+                onDraftChange?.({ phoneNumber, amount: value });
               }}
             />
             {airtimeAmount && faceValue < minimumAmount && (
@@ -652,6 +599,84 @@ const AirtimePurchase = ({
                 Need {formatToNaira(amountToPay - walletBalance)} more.
               </Alert>
             )}
+
+          <FormGroup className="mt-4">
+            <NaturalComboBox
+              id="phone-typeahead-airtime"
+              label="Recipient Phone"
+              hideLabel
+              placeholder="080xxxxxxxx"
+              popoverPlacement="top"
+              prefix={<i className="fas fa-phone" aria-hidden="true" />}
+              inputValue={phoneNumber}
+              onInputChange={(text) => {
+                const cleaned = normalizePhoneInputValue(text);
+                setRecipientName('Unknown');
+                setPhoneNumber(cleaned);
+                onDraftChange?.({
+                  phoneNumber: cleaned,
+                  amount: airtimeAmount,
+                });
+                if (isValidNigerianMobileNumber(cleaned)) {
+                  void validatePhone(cleaned);
+                } else {
+                  setPhoneError('');
+                  setPhoneVerified(false);
+                  setPhoneValidationLoading(false);
+                }
+              }}
+              items={beneficiaries}
+              getKey={(item) => item.phoneNumber || item.label}
+              getLabel={(item) => item.phoneNumber || item.label}
+              getDescription={(item) => item.name || ''}
+              onSelectionChange={(item) => {
+                const value = normalizePhoneInputValue(
+                  item.phoneNumber || item.label || ''
+                );
+                setRecipientName(String(item.name || '').trim() || 'Unknown');
+                setPhoneNumber(value);
+                onDraftChange?.({
+                  phoneNumber: value,
+                  amount: airtimeAmount,
+                });
+                void validatePhone(value);
+              }}
+              maxLength={18}
+              emptyState="No saved beneficiaries match this number"
+              suffix={
+                phoneValidationLoading ? (
+                  <span className="phone-verify-status">
+                    <Spinner size="sm" /> Verifying
+                  </span>
+                ) : phoneVerified ? (
+                  <span className="phone-verify-status is-verified">
+                    <i className="fas fa-check-circle" /> Verified
+                  </span>
+                ) : (
+                  <Button
+                    type="button"
+                    className={`phone-verify-suffix${
+                      phoneError ? ' is-retry' : ''
+                    }`}
+                    disabled={!isValidNigerianMobileNumber(phoneNumber)}
+                    onClick={() => void validatePhone(phoneNumber)}
+                    aria-label={
+                      phoneError ? 'Retry phone verification' : 'Verify phone'
+                    }
+                  >
+                    <i
+                      className={`fas ${phoneError ? 'fa-redo' : ''}`}
+                      aria-hidden="true"
+                    />{' '}
+                    {phoneError ? 'Retry' : 'Verify'}
+                  </Button>
+                )
+              }
+            />
+            {phoneError && (
+              <div className="text-danger small mt-1">{phoneError}</div>
+            )}
+          </FormGroup>
         </Form>
       </div>
     );
@@ -659,10 +684,10 @@ const AirtimePurchase = ({
 
   return (
     <Modal
-      isOpen={modal}
+      isOpen={isOpen}
       toggle={toggle}
       centered
-      size="md"
+      size="lg"
       className="service-purchase-modal"
       modalClassName="service-purchase-modal-shell"
       overlayClassName="ra-modal-overlay-flat"
@@ -692,6 +717,7 @@ const AirtimePurchase = ({
           </span>
         </div>
       </ModalHeader>
+
       <ModalBody
         className="service-purchase-modal-body"
         disableCustomScrollbar
@@ -699,25 +725,26 @@ const AirtimePurchase = ({
       >
         {renderBody()}
       </ModalBody>
+
       <ModalFooter className="service-purchase-modal-footer justify-content-between flex-wrap gap-2">
         {status !== 'success' &&
           status !== 'error' &&
           !showPinPrompt &&
           !isAuthenticated && (
-          <div className="modal-login-guard bg-danger text-white">
-            <span className="modal-login-guard-message">
-              Please login to continue this purchase.
-            </span>
-            <Button
-              color="light"
-              size="sm"
-              className="modal-login-guard-button"
-              onClick={() => onRequireAuth?.('/signin')}
-            >
-              Login
-            </Button>
-          </div>
-        )}
+            <div className="modal-login-guard bg-danger text-white">
+              <span className="modal-login-guard-message">
+                Please login to continue this purchase.
+              </span>
+              <Button
+                color="light"
+                size="sm"
+                className="modal-login-guard-button"
+                onClick={() => onRequireAuth?.('/signin')}
+              >
+                Login
+              </Button>
+            </div>
+          )}
 
         {status === 'success' || status === 'error' ? (
           <>
@@ -745,7 +772,11 @@ const AirtimePurchase = ({
             >
               Back
             </Button>
-            <Button color="secondary" onClick={toggle} disabled={status === 'processing'}>
+            <Button
+              color="secondary"
+              onClick={toggle}
+              disabled={status === 'processing'}
+            >
               Cancel
             </Button>
           </>
