@@ -5167,3 +5167,131 @@ body.auth-edge-to-edge #root {
     @apply font-sans;
   }
 }
+
+/* Shared small-screen layout fixes for customer and admin pages. */
+@media (max-width: 767.98px) {
+  html,
+  body,
+  #root {
+    width: 100%;
+    min-width: 0;
+    overflow-x: clip;
+  }
+
+  *,
+  *::before,
+  *::after {
+    min-width: 0;
+  }
+
+  img,
+  video,
+  canvas,
+  svg {
+    max-width: 100%;
+  }
+
+  .main-panel,
+  .main-panel > .content,
+  .content,
+  .container,
+  .container-fluid {
+    width: 100%;
+    max-width: 100%;
+  }
+
+  .main-panel > .content {
+    padding: 12px 12px 24px !important;
+    margin-left: 0 !important;
+  }
+
+  .container-fluid,
+  .container {
+    padding-left: 12px;
+    padding-right: 12px;
+  }
+
+  .row {
+    margin-left: -6px;
+    margin-right: -6px;
+  }
+
+  .row > * {
+    padding-left: 6px;
+    padding-right: 6px;
+  }
+
+  .card,
+  .ra-card,
+  .modal-content {
+    max-width: 100%;
+  }
+
+  .table-responsive,
+  .kuku-scrollbar-x {
+    max-width: 100%;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  table {
+    max-width: 100%;
+  }
+
+  input,
+  select,
+  textarea,
+  .form-control,
+  .form-select {
+    max-width: 100%;
+  }
+
+  .modal-dialog {
+    width: auto;
+    max-width: calc(100% - 20px);
+    margin: 10px auto;
+  }
+
+  .navbar .container-fluid,
+  .navbar-wrapper,
+  .navbar-brand-wrapper {
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+
+  .navbar-menu-panel {
+    width: min( calc(100vw - 24px), 380px );
+    max-width: calc(100vw - 24px);
+  }
+}
+
+@media (max-width: 575.98px) {
+  h1 { font-size: clamp(1.5rem, 7vw, 2rem); }
+  h2 { font-size: clamp(1.3rem, 6vw, 1.7rem); }
+
+  .main-panel > .content {
+    padding: 10px 8px 20px !important;
+  }
+
+  .container-fluid,
+  .container {
+    padding-left: 8px;
+    padding-right: 8px;
+  }
+
+  .modal-dialog {
+    max-width: calc(100% - 12px);
+    margin: 6px auto;
+  }
+
+  .modal-body {
+    padding: 1rem !important;
+  }
+
+  .btn,
+  .ra-btn {
+    max-width: 100%;
+    white-space: normal;
+  }
+
+}

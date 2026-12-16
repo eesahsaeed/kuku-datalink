@@ -1,7 +1,7 @@
 import { createContext } from 'react';
 
 export const themes = {
-  dark: '',
+  dark: 'white-content',
   light: 'white-content',
 };
 
