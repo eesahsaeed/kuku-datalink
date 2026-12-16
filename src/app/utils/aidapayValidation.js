@@ -24,20 +24,23 @@ export async function validateAidapayRecipient(providerCode, recipient) {
     };
   }
 
-  if (!networkProviderMatchesPhone(normalizedRecipient, resolvedProviderCode)) {
-    return {
-      success: false,
-      verified: false,
-      message: 'This phone number does not belong to the selected network.',
-    };
-  }
+  // Temporarily disabled while provider network matching is under test.
+  // if (!networkProviderMatchesPhone(normalizedRecipient, resolvedProviderCode)) {
+  //   return {
+  //     success: false,
+  //     verified: false,
+  //     message: 'This phone number does not belong to the selected network.',
+  //   };
+  // }
 
   try {
     const response = await axios.get(
-      `/api/purchase/catalog/validation/${encodeURIComponent(
-        resolvedProviderCode
-      )}/${encodeURIComponent(normalizedRecipient)}`,
+      '/api/number/check-number',
       {
+        params: {
+          phone: normalizedRecipient,
+          provider: resolvedProviderCode,
+        },
         timeout: networkTimeout,
       }
     );

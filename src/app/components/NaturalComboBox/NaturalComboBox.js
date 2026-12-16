@@ -30,7 +30,6 @@ export default function NaturalComboBox({
   getSearchFields = defaultSearchFields,
   maxLength,
   description,
-  emptyState = 'No saved options found',
   suffix,
   prefix,
   popoverPlacement = 'bottom',
@@ -93,9 +92,6 @@ export default function NaturalComboBox({
       <Popover className="kuku-combobox-popover" offset={8} placement={popoverPlacement}>
         <ListBox
           className="kuku-combobox-list"
-          renderEmptyState={() => (
-            <div className="kuku-combobox-empty">{emptyState}</div>
-          )}
         >
           {(item) => (
             <ListBoxItem

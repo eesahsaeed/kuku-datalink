@@ -591,9 +591,10 @@ function verifyPhoneMatchesProvider(providerCode, recipient) {
     };
   }
 
-  if (!networkProviderMatchesPhone(normalizedRecipient, normalizedProviderCode)) {
-    return buildPhoneNetworkMismatchPayload();
-  }
+  // Temporarily disabled while provider network matching is under test.
+  // if (!networkProviderMatchesPhone(normalizedRecipient, normalizedProviderCode)) {
+  //   return buildPhoneNetworkMismatchPayload();
+  // }
 
   return null;
 }

@@ -50,6 +50,7 @@ import {
 
 function getDisabledStyle(disabled) {
   if (!disabled) return {};
+
   return {
     opacity: 0.5,
     pointerEvents: 'none',

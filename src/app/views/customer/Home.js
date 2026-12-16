@@ -14,6 +14,8 @@ import {
 } from 'components/ui/primitives';
 import { toast } from 'sonner';
 import { useSearchParams, useNavigate, useLocation } from 'react-router-dom';
+import axios from 'axios';
+
 import {
   airtimeProviders,
 } from '../../../lib/helper';
@@ -21,7 +23,6 @@ import TabbedPane from 'components/TabbedPane/TabbedPane';
 import Loading from 'components/Loading/Loading';
 import DataModal from 'components/DataModal/DataPurchaseModal';
 import AirtimeModal from 'components/AirtimeModal/AirtimePurchaseModal';
-import axios from 'axios';
 
 import MTN from 'NetworkProviders/MTN/MTN';
 import GLO from 'NetworkProviders/GLO/GLO';

@@ -7,6 +7,7 @@ import RoleManager from 'views/admin/UserManager.js';
 import RewardSetup from 'views/admin/RewardSetup.js';
 import Transactions from 'views/admin/Transactions.js';
 import Ticket from 'views/admin/Ticket.js';
+import AdminTests from 'views/admin/AdminTests.js';
 
 var routes = [
   {
@@ -21,6 +22,13 @@ var routes = [
     name: 'Plans',
     icon: 'tim-icons icon-chart-bar-32',
     component: <Plans />,
+    layout: '/admin',
+  },
+  {
+    path: '/tests',
+    name: 'Admin Tests',
+    icon: 'tim-icons icon-bug',
+    component: <AdminTests />,
     layout: '/admin',
   },
   {

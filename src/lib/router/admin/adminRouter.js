@@ -2205,6 +2205,24 @@ router.delete(
   }
 );
 
+router.get("/plans/get-plans-test", authMiddleware, adminMiddleware, async (req, res) => {
+  try{
+    const aidapayPlans = await fetchAidapayDataPlans();
+    const ddsPlans = await fetchDDSDataPlans();
+
+    const plans = mergePlans({ aidapayPlans, ddsPlans });
+
+    return res.json({
+      plans
+    })
+  } catch(err){
+    return res.status(500).json({
+      error: err,
+      message: err.message
+    })
+  }
+})
+
 router.get("/plans/get-plans", authMiddleware, adminMiddleware, async (req, res) => {
   try{
     const aidapayPlans = await fetchAidapayDataPlans();

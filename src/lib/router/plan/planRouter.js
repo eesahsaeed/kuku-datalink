@@ -16,9 +16,11 @@ const {demoPlans} = require("./demoPlans.js");
 
 const localEnv = process.env.NODE_ENV || 'development';
 
+// planRouter.get("/test-plans-retrieve", async )
+
 planRouter.get('/plans', async (req, res) => {
   try {
-    if (localEnv === 'development') {
+    if (!(localEnv === 'development')) {
       return res.json(demoPlans);
     } else {
       const aidapayPlans = await fetchAidapayDataPlans();
@@ -29,6 +31,8 @@ planRouter.get('/plans', async (req, res) => {
       const dbPlans = await readPlanOverrides();
 
       const latestPlans = getCustomerPlans(plans, dbPlans);
+
+      console.log(latestPlans)
 
       return res.json({
         success: true,
