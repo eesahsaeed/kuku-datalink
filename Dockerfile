@@ -8,6 +8,7 @@ RUN npm ci --omit=optional
 
 COPY . .
 RUN npm run build
+RUN npm prune --omit=dev --omit=optional && npm cache clean --force
 
 FROM node:20-alpine AS runtime
 WORKDIR /app
@@ -15,8 +16,8 @@ WORKDIR /app
 ENV NODE_ENV=production
 ENV PORT=3000
 
-COPY package.json package-lock.json ./
-RUN npm ci --omit=dev --omit=optional && npm cache clean --force
+COPY package.json ./
+COPY --from=build /app/node_modules ./node_modules
 
 COPY --from=build /app/dist ./dist
 
