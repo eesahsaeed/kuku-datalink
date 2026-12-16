@@ -36,7 +36,6 @@ import {
 } from '../../../lib/helper';
 import { useSocket } from 'contexts/SocketContext';
 import TicketThread from 'components/TicketChat/TicketThread';
-import useTicketThreadRuntime from 'components/TicketChat/useTicketThreadRuntime';
 import {
   buildMessageId,
   buildThreadMessages,
@@ -113,23 +112,6 @@ const emitSupportSocketEvent = (socket, eventName, payload, ack) => {
   }
 };
 
-const safeSetComposerText = (runtime, text = '') => {
-  try {
-    runtime?.thread?.composer?.setText?.(text);
-  } catch (error) {
-    console.error('[Support] Failed to update composer text:', error);
-  }
-};
-
-const safeGetComposerText = (runtime) => {
-  try {
-    return runtime?.thread?.composer?.getState?.()?.text || '';
-  } catch (error) {
-    console.error('[Support] Failed to read composer text:', error);
-    return '';
-  }
-};
-
 const mapConversationEntryToMessage = (
   entry = {},
   fallbackSenderName = 'Customer'
@@ -143,7 +125,7 @@ const mapConversationEntryToMessage = (
       : entry.fromName || fallbackSenderName || senderEmail || 'Customer';
 
   return {
-    id: buildMessageId(createdAt, senderEmail, senderType),
+    id: String(entry.id || entry._id || entry.messageId || buildMessageId(createdAt, senderEmail, senderType)),
     text: entry.text?.trim()
       ? entry.text
       : entry.html?.trim() || '(no content)',
@@ -166,6 +148,7 @@ const mapConversationEntryToMessage = (
 };
 
 const toConversationEntry = (message = {}) => ({
+  id: message.id,
   fromName:
     message.senderType === 'agent' ? SUPPORT_DISPLAY_NAME : message.senderName,
   fromEmail: message.senderEmail || '',
@@ -190,6 +173,9 @@ const timestampsAreClose = (left, right, thresholdMs = 120000) => {
 };
 
 const findMatchingMessageIndex = (items = [], nextMessage = {}) => {
+  const idIndex = items.findIndex((item) => item.id === nextMessage.id);
+  if (idIndex !== -1) return idIndex;
+
   const nextText = normalizeMessageText(nextMessage.text);
   const nextSenderEmail = nextMessage.senderEmail || '';
   const nextSenderType = nextMessage.senderType || '';
@@ -417,7 +403,6 @@ const Support = () => {
   const joinRoomTimeoutRef = useRef(null);
   const chatViewportRef = useRef(null);
   const composerInputRef = useRef(null);
-  const runtimeRef = useRef(null);
   const shouldStickToBottomRef = useRef(true);
   const selectedTicketRef = useRef(null);
   const processedOpenTokenRef = useRef('');
@@ -611,6 +596,7 @@ const Support = () => {
               : entry
           )
         );
+        return true;
       } catch (err) {
         console.error('Failed to send message:', err);
         toast.error('Message failed to send. Please try again.');
@@ -627,7 +613,6 @@ const Support = () => {
           )
         );
 
-        safeSetComposerText(runtimeRef.current, text);
         requestAnimationFrame(() => {
           composerInputRef.current?.focus?.();
         });
@@ -637,21 +622,11 @@ const Support = () => {
       currentUserEmail,
       currentUser?.token,
       currentUserDisplayName,
+      socket,
       selectedTicketId,
       updateSelectedTicketConversation,
     ]
   );
-
-  const runtime = useTicketThreadRuntime({
-    messages: threadMessages,
-    onSend: handleRuntimeSend,
-    disabled: loading || !selectedTicketId,
-    composerRole: 'user',
-  });
-
-  useEffect(() => {
-    runtimeRef.current = runtime;
-  }, [runtime]);
 
   const scrollChatToBottom = useCallback((behavior = 'smooth') => {
     const viewport = chatViewportRef.current;
@@ -678,7 +653,6 @@ const Support = () => {
 
   useEffect(() => {
     if (!selectedTicketId) {
-      safeSetComposerText(runtime, '');
       setConnectionState('connecting');
       setRoomState('idle');
       setUnreadMarkerMessageId(null);
@@ -748,6 +722,7 @@ const Support = () => {
 
         const mappedMessage = mapConversationEntryToMessage(
           {
+            id: msg.id || msg._id || msg.messageId,
             fromType: msg.fromType,
             fromName: msg.fromName || msg.senderName,
             fromEmail: msg.fromEmail || msg.senderEmail,
@@ -837,6 +812,7 @@ const Support = () => {
                 : entry
             )
           );
+        return false;
         }
 
         if (payload?.readBy?.type === 'user') {
@@ -903,7 +879,6 @@ const Support = () => {
     emitMessagesSeen,
     markRoomJoined,
     navigate,
-    runtime,
     selectedTicketId,
     updateSelectedTicketConversation,
     markTicketNotificationsRead,
@@ -918,12 +893,10 @@ const Support = () => {
   useEffect(() => {
     if (!selectedTicketId) return undefined;
 
-    emitTypingState(safeGetComposerText(runtime));
-
     return () => {
       emitTypingState('');
     };
-  }, [emitTypingState, runtime, selectedTicketId]);
+  }, [emitTypingState, selectedTicketId]);
 
   useEffect(() => {
     if (!selectedTicketId) return undefined;
@@ -1319,7 +1292,6 @@ const Support = () => {
     setMessages([]);
     setUnreadMarkerMessageId(null);
     setRoomState('idle');
-    safeSetComposerText(runtime, '');
     navigate('/support', { replace: true });
     fetchUserTickets();
   };
@@ -1427,7 +1399,7 @@ const Support = () => {
 
                   <div className="chat-container support-chat-container">
                     <TicketThread
-                      runtime={runtime}
+                      key={selectedTicketId}
                       threadMessages={threadMessages}
                       unreadMarkerMessageId={unreadMarkerMessageId}
                       typingText={
@@ -1440,6 +1412,10 @@ const Support = () => {
                       composerRef={composerInputRef}
                       composerDisabled={loading || !selectedTicketId}
                       onComposerTextChange={emitTypingState}
+                      onSendMessage={handleRuntimeSend}
+                      loading={loading}
+                      connectionState={connectionState}
+                      roomState={roomState}
                     />
                   </div>
                 </div>

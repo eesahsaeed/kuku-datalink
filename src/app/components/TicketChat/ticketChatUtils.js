@@ -141,7 +141,6 @@ export const buildThreadMessages = (
     return {
       ...baseMessage,
       role: 'user',
-      attachments: [],
     };
   });
 };

@@ -3,7 +3,11 @@ dotenv.config();
 
 import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
+import tailwindcss from '@tailwindcss/vite';
 import jsconfigPaths from 'vite-jsconfig-paths';
+import { fileURLToPath } from 'node:url';
+
+const appRoot = fileURLToPath(new URL('./src/app', import.meta.url));
 
 const LIVE_BACKEND_URL = 'https://kuku-ahjz.onrender.com';
 
@@ -21,16 +25,22 @@ const proxyBackendTarget =
 export default defineConfig({
   publicDir: 'src/app/assets',
   plugins: [
+    tailwindcss(),
     react({
       // Ensures the compiler automatically imports the JSX runtime
       jsxRuntime: 'automatic',
     }),
     jsconfigPaths(),
   ],
+  resolve: {
+    alias: {
+      '@': appRoot,
+    },
+  },
   esbuild: {
     // This forces esbuild to use the JSX loader for .js files
     loader: 'jsx',
-    include: /src\/.*\.js$/, // Only apply to files in the src folder
+    include: /src\/.*\.(js|jsx)$/, // Apply JSX parsing to app JavaScript and JSX files
     exclude: [],
   },
   optimizeDeps: {

@@ -21,7 +21,6 @@ import { toast } from 'sonner';
 import { avatarName, getUser, networkTimeout } from '../../../lib/helper';
 import { useSocket } from 'contexts/SocketContext.js';
 import TicketThread from 'components/TicketChat/TicketThread';
-import useTicketThreadRuntime from 'components/TicketChat/useTicketThreadRuntime';
 import {
   buildMessageId,
   buildThreadMessages,
@@ -98,23 +97,6 @@ const emitTicketSocketEvent = (socket, eventName, payload, ack) => {
       eventName,
       message: error?.message || String(error),
     });
-  }
-};
-
-const safeSetComposerText = (runtime, text = '') => {
-  try {
-    runtime?.thread?.composer?.setText?.(text);
-  } catch (error) {
-    console.error('[Admin Ticket] Failed to set composer text:', error);
-  }
-};
-
-const safeGetComposerText = (runtime) => {
-  try {
-    return runtime?.thread?.composer?.getState?.()?.text || '';
-  } catch (error) {
-    console.error('[Admin Ticket] Failed to read composer text:', error);
-    return '';
   }
 };
 
@@ -408,7 +390,6 @@ export default function TicketChat() {
   const joinRoomTimeoutRef = useRef(null);
   const chatViewportRef = useRef(null);
   const composerInputRef = useRef(null);
-  const runtimeRef = useRef(null);
   const shouldStickToBottomRef = useRef(true);
   const ticketRef = useRef(null);
 
@@ -553,6 +534,7 @@ export default function TicketChat() {
               : entry
           )
         );
+        return true;
       } catch (err) {
         console.error('Failed to send reply:', err);
         toast.error('Failed to send message');
@@ -568,7 +550,6 @@ export default function TicketChat() {
           )
         );
 
-        safeSetComposerText(runtimeRef.current, text);
         requestAnimationFrame(() => {
           composerInputRef.current?.focus?.();
         });
@@ -582,17 +563,6 @@ export default function TicketChat() {
       updateTicketConversation,
     ]
   );
-
-  const runtime = useTicketThreadRuntime({
-    messages: threadMessages,
-    onSend: handleRuntimeSend,
-    disabled: loading || !ticket?._id,
-    composerRole: 'assistant',
-  });
-
-  useEffect(() => {
-    runtimeRef.current = runtime;
-  }, [runtime]);
 
   const scrollChatToBottom = useCallback((behavior = 'smooth') => {
     const viewport = chatViewportRef.current;
@@ -840,6 +810,7 @@ export default function TicketChat() {
                 : entry
             )
           );
+        return false;
         }
 
         if (readBy?.type === 'agent') {
@@ -916,12 +887,10 @@ export default function TicketChat() {
   useEffect(() => {
     if (!ticket?._id) return undefined;
 
-    emitTypingState(safeGetComposerText(runtime));
-
     return () => {
       emitTypingState('');
     };
-  }, [emitTypingState, runtime, ticket?._id]);
+  }, [emitTypingState, ticket?._id]);
 
   useEffect(() => {
     if (!ticket?._id) return undefined;
@@ -1076,7 +1045,7 @@ export default function TicketChat() {
 
                 <div className="chat-container support-chat-container">
                   <TicketThread
-                    runtime={runtime}
+                    key={ticket?._id}
                     threadMessages={threadMessages}
                     unreadMarkerMessageId={unreadMarkerMessageId}
                     typingText={
@@ -1084,11 +1053,14 @@ export default function TicketChat() {
                     }
                     emptyCopy="No messages yet. Start the conversation!"
                     composerPlaceholder="Type your reply here..."
-                    assistantIsOutgoing
                     viewportRef={chatViewportRef}
                     composerRef={composerInputRef}
                     composerDisabled={loading || !ticket?._id}
                     onComposerTextChange={emitTypingState}
+                    onSendMessage={handleRuntimeSend}
+                    loading={loading}
+                    connectionState={connectionState}
+                    roomState={roomState}
                   />
                 </div>
               </div>
