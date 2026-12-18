@@ -106,7 +106,12 @@ function WebDevelopmentSection({ onActivateView }) {
             to see details.
           </p>
 
-          <div className="other-service-sub-row other-service-scroll-row kuku-scrollbar kuku-scrollbar-x">
+          <div
+            className="other-service-sub-row other-service-scroll-row kuku-scrollbar kuku-scrollbar-x"
+            role="region"
+            aria-label="Web development options"
+            tabIndex={0}
+          >
             {developmentServices.map((service) => (
               <button
                 key={service.key}

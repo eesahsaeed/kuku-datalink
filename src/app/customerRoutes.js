@@ -59,7 +59,6 @@ var routes = [
     component: <Support />,
     layout: '',
     requiresAuth: true,
-    showInSidebar: false,
   },
   {
     path: '/ticket/:id',

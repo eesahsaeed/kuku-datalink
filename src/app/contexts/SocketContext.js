@@ -6,8 +6,12 @@ import {
   USER_SESSION_UPDATED_EVENT,
 } from '../../lib/helper.js';
 
-const LIVE_BACKEND_URL = 'https://kuku-ahjz.onrender.com';
+const LIVE_BACKEND_URL = 'https://kuku-datalink.onrender.com';
+const hostname = String(window?.location?.hostname || '').toLowerCase();
+const LAN_BACKEND_URL =
+  hostname === '10.126.160.239' ? 'http://10.126.160.239:3001' : '';
 const URL = (
+  LAN_BACKEND_URL ||
   import.meta.env.VITE_BACKEND_URL ||
   import.meta.env.VITE_API_BASE_URL ||
   LIVE_BACKEND_URL

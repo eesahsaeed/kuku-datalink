@@ -87,7 +87,12 @@ const TvSection = ({ onActivateView }) => {
           Pay for DSTV, GOTV, Startimes and other TV bundles
         </p>
 
-        <div className="other-service-sub-row other-service-scroll-row kuku-scrollbar kuku-scrollbar-x">
+        <div
+          className="other-service-sub-row other-service-scroll-row kuku-scrollbar kuku-scrollbar-x"
+          role="region"
+          aria-label="TV subscription providers"
+          tabIndex={0}
+        >
           {providers.length > 0 ? (
             providers.map((provider, index) => (
               <TvServicesCard

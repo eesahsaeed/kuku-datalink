@@ -11,24 +11,18 @@ import { KukuTooltipTrigger } from 'components/ui/Tooltip';
 
 import {
   Badge,
-  Container,
   Modal,
   ModalBody,
   ModalHeader,
-  Navbar,
-  NavbarBrand,
-  NavbarToggler,
-  Nav,
   Spinner,
 } from 'components/ui/primitives';
 import { getUser, signout } from '../../../lib/helper';
 import useNavbarNotifications from '../../hooks/useNavbarNotifications';
-import { hasAdminDashboardAccess } from '../../utils/adminAccess';
 
 function AdminNavbar(props) {
   const navigate = useNavigate();
   const user = getUser();
-  const canAccessAdmin = hasAdminDashboardAccess(user);
+  const pageTitle = props.brandText || 'Dashboard';
   const [isNotificationMenuOpen, setIsNotificationMenuOpen] = React.useState(false);
   const [selectedNotification, setSelectedNotification] = React.useState(null);
   const [expandedSections, setExpandedSections] = React.useState({
@@ -148,43 +142,54 @@ function AdminNavbar(props) {
 
   return (
     <>
-      <Navbar
-        className={classNames(
-          'navbar-absolute',
-          'navbar-transparent',
-          'admin-navbar-shell'
-        )}
-        expand="lg"
-      >
-        <Container fluid>
-          <div className="navbar-wrapper">
-            <div
-              className={classNames('navbar-toggle d-inline d-lg-none', {
-                toggled: props.sidebarOpened,
-              })}
+      <style>{`
+        .kuku-layout-shell{display:flex;min-height:100vh;background:#f4f7fb;color:#172238;font-family:Inter,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}
+        .kuku-layout-shell,.kuku-layout-shell *{box-sizing:border-box}
+        .kuku-main-panel{display:flex;flex:1;flex-direction:column;min-width:0;min-height:100vh}
+        .kuku-layout-content{flex:1;min-width:0;padding:24px 28px 28px}
+        .kuku-layout-navbar{position:sticky;top:0;z-index:10;display:flex;align-items:center;justify-content:space-between;gap:16px;min-height:82px;padding:12px 28px;border-bottom:1px solid #e2e7ef;background:#fff}
+        .kuku-navbar-heading{display:flex;align-items:center;gap:12px;min-width:0}
+        .kuku-navbar-menu{display:none;align-items:center;justify-content:center;width:36px;height:36px;border:1px solid #e0e6ef;border-radius:8px;background:#fff;color:#34445f;font-size:17px}
+        .kuku-navbar-title{margin:0;color:#172238;font-size:18px;font-weight:750;line-height:1.2}
+        .kuku-navbar-breadcrumb{margin-top:4px;color:#78849a;font-size:11px}
+        .kuku-navbar-actions{display:flex;align-items:center;gap:12px;margin-left:auto}
+        .kuku-layout-navbar .navbar-action-trigger{position:relative;display:flex;align-items:center;justify-content:center;min-width:40px;min-height:40px;border:0;border-radius:12px;background:transparent;color:#334155;box-shadow:none;transition:color .16s ease,transform .16s ease}
+        .kuku-layout-navbar .navbar-action-trigger:hover{transform:translateY(-1px);border:0;background:transparent;color:#1d4ed8;box-shadow:none}
+        .kuku-layout-navbar .navbar-action-trigger:focus-visible{outline:2px solid rgba(37,99,235,.6);outline-offset:2px;border:0;background:transparent;box-shadow:none}
+        .kuku-layout-navbar .navbar-action-trigger[aria-expanded="true"]{border:0;background:transparent;color:#1d4ed8;box-shadow:none}
+        .kuku-layout-navbar .navbar-notification-trigger{width:40px;height:40px;padding:0;font-size:17px}
+        .kuku-layout-navbar .navbar-notification-trigger .large-bell{color:#334155!important;font-size:17px!important}
+        .kuku-layout-navbar .navbar-avatar-container{flex:0 0 auto;gap:8px;padding:3px 9px 3px 4px;overflow:visible;border-radius:999px;-webkit-tap-highlight-color:transparent}
+        .kuku-layout-navbar .navbar-avatar-container,.kuku-layout-navbar .navbar-avatar-container:hover,.kuku-layout-navbar .navbar-avatar-container:active,.kuku-layout-navbar .navbar-avatar-container[aria-expanded="true"]{border:0!important;background:transparent!important;box-shadow:none!important}
+        .kuku-layout-navbar .navbar-name-avatar{display:grid;flex:0 0 34px;width:34px;height:34px;aspect-ratio:1;margin:0;place-items:center;overflow:hidden;border:2px solid #fff;border-radius:50%!important;background:#dbeafe!important;background-clip:padding-box;color:#1e3a8a;font-size:12px;font-weight:800;box-shadow:0 0 0 1px #b7c8de,0 2px 5px rgba(15,23,42,.16)}
+        .kuku-layout-navbar .navbar-avatar-container:focus-visible{outline:none;outline-offset:0}
+        .kuku-layout-navbar .navbar-avatar-container:focus-visible .navbar-name-avatar{box-shadow:0 0 0 3px rgba(37,99,235,.24),0 2px 5px rgba(15,23,42,.16)}
+        .kuku-layout-navbar .navbar-menu-chevron{color:#64748b;font-size:10px}
+        @media(max-width:991px){.kuku-layout-content{padding:20px}.kuku-layout-navbar{min-height:72px;padding:10px 20px}.kuku-navbar-menu{display:inline-flex}}
+        @media(max-width:600px){.kuku-layout-navbar{min-height:64px;padding:9px 14px}.kuku-layout-content{padding:14px 14px 24px}.kuku-navbar-title{font-size:15px}.kuku-navbar-breadcrumb{font-size:10px}.kuku-navbar-actions{gap:7px}.kuku-layout-navbar .navbar-action-trigger{min-height:34px}.kuku-layout-navbar .navbar-name-avatar{flex:0 0 32px;width:32px;height:32px}}
+      `}</style>
+      <header className="kuku-layout-navbar">
+        <div className="kuku-navbar-heading">
+          {props.toggleSidebar ? (
+            <button
+              type="button"
+              className="kuku-navbar-menu"
+              aria-label="Toggle navigation menu"
+              aria-expanded={props.sidebarOpened}
+              onClick={props.toggleSidebar}
             >
-              <KukuTooltipTrigger content="Toggle menu" placement="bottom">
-                <NavbarToggler onClick={props.toggleSidebar}>
-                  <span className="navbar-toggler-bar bar1" />
-                  <span className="navbar-toggler-bar bar2" />
-                  <span className="navbar-toggler-bar bar3" />
-                </NavbarToggler>
-              </KukuTooltipTrigger>
+              <i className="fas fa-bars" aria-hidden="true" />
+            </button>
+          ) : null}
+          <div>
+            <h1 className="kuku-navbar-title">{pageTitle}</h1>
+            <div className="kuku-navbar-breadcrumb">
+              {props.breadcrumb || `Admin / ${pageTitle}`}
             </div>
-            <KukuTooltipTrigger
-              content={props.brandText || 'Current page'}
-              placement="bottom"
-            >
-              <NavbarBrand
-                href="#pablo"
-                onClick={(e) => e.preventDefault()}
-              >
-                <span>{props.brandText}</span>
-              </NavbarBrand>
-            </KukuTooltipTrigger>
           </div>
+        </div>
 
-          <Nav className="ml-auto align-items-center gap-2 customer-navbar-actions">
+        <div className="kuku-navbar-actions">
             <KukuTooltipTrigger content="Admin notifications" placement="bottom">
               <MenuTrigger
                 onOpenChange={(isOpen) => {
@@ -315,29 +320,13 @@ function AdminNavbar(props) {
               </MenuTrigger>
             </KukuTooltipTrigger>
 
-            {canAccessAdmin ? (
-              <KukuTooltipTrigger content="Open admin dashboard" placement="bottom">
-                <AriaButton
-                  className="navbar-action-trigger"
-                  aria-label="Open admin dashboard"
-                  onPress={() => navigate('/admin/dashboard')}
-                >
-                  <i className="tim-icons icon-chart-pie-36" />
-                </AriaButton>
-              </KukuTooltipTrigger>
-            ) : null}
-
             <KukuTooltipTrigger content="Admin account menu" placement="bottom">
               <MenuTrigger>
                 <AriaButton
-                  className="navbar-action-trigger navbar-avatar-container navbar-avatar-expandable"
+                  className="navbar-action-trigger navbar-avatar-container"
                   aria-label="Open admin account menu"
                 >
                   <div className="navbar-name-avatar">{initials}</div>
-                  <div className="navbar-identity-copy d-none d-lg-flex">
-                    <strong>{user?.fullName || 'Admin'}</strong>
-                    <span>{user?.emailAddress || 'Administrator'}</span>
-                  </div>
                   <i className="fas fa-chevron-down navbar-menu-chevron" />
                 </AriaButton>
                 <Popover placement="bottom end" offset={12} className="navbar-menu-popover">
@@ -391,9 +380,8 @@ function AdminNavbar(props) {
                 </Popover>
               </MenuTrigger>
             </KukuTooltipTrigger>
-          </Nav>
-        </Container>
-      </Navbar>
+        </div>
+      </header>
 
       <Modal
         isOpen={Boolean(selectedNotification)}

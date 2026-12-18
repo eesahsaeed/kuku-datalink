@@ -9,7 +9,7 @@ import {
   Input,
   Row,
 } from 'components/ui/primitives';
-import { useNavigate } from 'react-router-dom';
+import { useLocation, useNavigate } from 'react-router-dom';
 import axios from 'axios';
 import { toast } from 'sonner';
 
@@ -24,6 +24,7 @@ const TRANSACTION_FETCH_LIMIT = 200;
 const NairaWallet = () => {
   const socket = useSocket();
   const navigate = useNavigate();
+  const location = useLocation();
   const [currentUser, setCurrentUser] = useState(getUser());
   const [loading, setLoading] = useState(true);
   const [modalOpen, setModalOpen] = useState(false);
@@ -177,6 +178,13 @@ const NairaWallet = () => {
     fetchWallet();
   }, [navigate]);
 
+  useEffect(() => {
+    if (loading || window.location.hash !== '#wallet-activity') return;
+    document.getElementById('wallet-activity')?.scrollIntoView({
+      block: 'start',
+    });
+  }, [loading, location.hash]);
+
   if (loading) {
     return (
       <div className="content">
@@ -243,7 +251,11 @@ const NairaWallet = () => {
             </CardBody>
           </Card>
 
-          <Card className="wallet-section-card border-0 shadow-sm rounded-4">
+          <Card
+            id="wallet-activity"
+            className="wallet-section-card border-0 shadow-sm rounded-4"
+            style={{ scrollMarginTop: '72px' }}
+          >
             <CardBody className="p-3">
               <h5 className="wallet-section-title mb-4">Recent Activity</h5>
 

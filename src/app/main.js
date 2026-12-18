@@ -40,7 +40,7 @@ import ResetPin from 'views/ResetPin.js';
 import PrivacyPolicy from 'PrivacyPolicy.js';
 import TermsOfService from 'TermsOfService.js';
 
-const LIVE_BACKEND_URL = 'https://kuku-ahjz.onrender.com';
+const LIVE_BACKEND_URL = 'https://kuku-datalink.onrender.com';
 
 const normalizeBaseUrl = (value = '') =>
   String(value || '')
@@ -49,6 +49,10 @@ const normalizeBaseUrl = (value = '') =>
     .replace(/\/api$/i, '');
 
 const resolveApiBaseUrl = () => {
+  const hostname = String(window?.location?.hostname || '').toLowerCase();
+  const isLocalHost = hostname === 'localhost' || hostname === '127.0.0.1';
+  if (hostname === '10.126.160.239') return '';
+
   const configuredBaseUrl = normalizeBaseUrl(
     import.meta.env.VITE_API_BASE_URL || import.meta.env.VITE_BACKEND_URL
   );
@@ -56,10 +60,8 @@ const resolveApiBaseUrl = () => {
     return configuredBaseUrl;
   }
 
-  const hostname = String(window?.location?.hostname || '').toLowerCase();
-  const isLocalHost = hostname === 'localhost' || hostname === '127.0.0.1';
-
-  return isLocalHost ? '' : LIVE_BACKEND_URL;
+  if (isLocalHost) return '';
+  return LIVE_BACKEND_URL;
 };
 
 const apiBaseUrl = resolveApiBaseUrl();

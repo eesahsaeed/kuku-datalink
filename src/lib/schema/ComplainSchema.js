@@ -32,7 +32,6 @@ const ComplainSchema = new Schema(
       type: String,
       unique: true,
       sparse: true,
-      index: true,
       default: function () {
         // Generates e.g. TKT-20260118-AB1234
         const datePart = new Date()
@@ -92,7 +91,6 @@ const ComplainSchema = new Schema(
 // Indexes
 ComplainSchema.index({ senderEmail: 1, createdAt: -1 });
 ComplainSchema.index({ status: 1, priority: -1, createdAt: -1 });
-ComplainSchema.index({ ticket: 1 });
 
 // Helper method to append message
 ComplainSchema.methods.appendMessage = async function (entry = {}) {

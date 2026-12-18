@@ -242,7 +242,7 @@ app.get('*', (_req, res) => {
 //
 // cron.schedule('*/10 * * * *', async () => {
 //   try {
-//     await axios.get(`https://kuku-ahjz.onrender.com/api/flag`, {
+//     await axios.get(`https://kuku-datalink.onrender.com/api/flag`, {
 //       timeout: networkTimeout,
 //     });
 //   } catch (err) {
@@ -260,7 +260,7 @@ cron.schedule('* * * * *', async () => {
   isReleasingExpiredSlots = true;
 
   try {
-    axios.get(`https://kuku-ahjz.onrender.com/api/flag`, {
+    axios.get(`https://kuku-datalink.onrender.com/api/flag`, {
       timeout: networkTimeout,
     })
     .then(res => {

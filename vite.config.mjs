@@ -9,7 +9,7 @@ import { fileURLToPath } from 'node:url';
 
 const appRoot = fileURLToPath(new URL('./src/app', import.meta.url));
 
-const LIVE_BACKEND_URL = 'https://kuku-ahjz.onrender.com';
+const LIVE_BACKEND_URL = 'https://kuku-datalink.onrender.com';
 
 const normalizeBackendUrl = (value = '') =>
   String(value || '')
@@ -19,7 +19,7 @@ const normalizeBackendUrl = (value = '') =>
 
 const proxyBackendTarget =
   normalizeBackendUrl(process.env.VITE_BACKEND_URL || process.env.VITE_API_BASE_URL) ||
-  LIVE_BACKEND_URL;
+  'http://10.126.160.239:3001';
 
 // https://vitejs.dev/config/
 export default defineConfig({
@@ -53,6 +53,7 @@ export default defineConfig({
   css: {
     preprocessorOptions: {
       scss: {
+        quietDeps: true,
         silenceDeprecations: ['abs-percent'],
       },
     },

@@ -2138,7 +2138,7 @@ export function validPassword(str) {
 }
 
 const LIVE_FRONTEND_URL = 'https://kuku.com.ng';
-const LIVE_BACKEND_URL = 'https://kuku-ahjz.onrender.com';
+const LIVE_BACKEND_URL = 'https://kuku-datalink.onrender.com';
 
 function normalizeBaseUrl(value = '') {
   return String(value || '')
@@ -2193,7 +2193,7 @@ export function getBackendUrl() {
   }
 
   if (process.env.NODE_ENV === 'development') {
-    return `http://localhost:${process.env.PORT || 3001}`;
+    return `http://10.126.160.239:${process.env.PORT || 3001}`;
   }
 
   return LIVE_BACKEND_URL;
@@ -2687,11 +2687,7 @@ export function needsTransactionPinSetup(user = null) {
 }
 
 export function getUrl(url){
-  if (process.env.NODE_ENV === "development"){
-    return `http://localhost:3001${url}`;
-  } else {
-    return `https://kuku-ahjz.onrender.com${url}`;
-  }
+  return `${getBackendUrl()}${url}`;
 }
 
 export function parseDataPlan(plan) {

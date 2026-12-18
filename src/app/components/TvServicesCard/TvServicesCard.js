@@ -36,8 +36,22 @@ import {
   clearServiceContinuationSearch,
   hasServiceContinuationMatch,
 } from '../../utils/serviceContinuation';
+import dstvLogo from 'assets/img/dstv-logo.png';
+import gotvLogo from 'assets/img/gotv-logo.png';
+import startimesLogo from 'assets/img/startimes-logo.png';
 
 const TV_SERVICE_CATEGORY = 'tv';
+
+const getTvProviderFallbackLogo = (provider = {}) => {
+  const providerIdentity = `${provider.provider_code || ''} ${
+    provider.provider_name || provider.name || ''
+  }`.toLowerCase();
+
+  if (providerIdentity.includes('dstv')) return dstvLogo;
+  if (providerIdentity.includes('gotv')) return gotvLogo;
+  if (providerIdentity.includes('startime')) return startimesLogo;
+  return '';
+};
 
 function TvServicesCard({ provider, onActivateView }) {
   const navigate = useNavigate();
@@ -114,6 +128,20 @@ function TvServicesCard({ provider, onActivateView }) {
   };
 
   const cardId = `tv-card-${toKebabAndLowercase(provider.provider_code)}`;
+  const providerName =
+    provider.provider_name || provider.name || provider.provider_code || 'TV provider';
+  const providerFallbackLogo = getTvProviderFallbackLogo(provider);
+  const providerLogo =
+    provider.provider_image_url || provider.logo_url || providerFallbackLogo;
+  const handleProviderLogoError = (event) => {
+    if (providerFallbackLogo) {
+      event.currentTarget.onerror = null;
+      event.currentTarget.src = providerFallbackLogo;
+      return;
+    }
+
+    event.currentTarget.style.visibility = 'hidden';
+  };
   const ownsContinuation = hasServiceContinuationMatch(
     searchParams,
     TV_SERVICE_CATEGORY,
@@ -434,17 +462,19 @@ function TvServicesCard({ provider, onActivateView }) {
       />
 
       <div
-        className="other-services-card text-center position-relative"
+        className="other-services-card tv-provider-card text-center position-relative"
         id={cardId}
         onClick={toggleModal}
         style={{ cursor: 'pointer' }}
       >
-        <img
-          src={provider.provider_image_url}
-          alt={`${provider.provider_name} logo`}
-          className="mb-3"
-          style={{ height: '70px', objectFit: 'contain' }}
-        />
+        {providerLogo ? (
+          <img
+            src={providerLogo}
+            alt={`${providerName} logo`}
+            onError={handleProviderLogoError}
+          />
+        ) : null}
+        <span className="tv-provider-name">{providerName}</span>
       </div>
 
       <Modal
@@ -457,12 +487,15 @@ function TvServicesCard({ provider, onActivateView }) {
       >
         <ModalHeader toggle={toggleModal}>
           <div className="d-flex align-items-center">
-            <img
-              src={provider.provider_image_url.toLowerCase()}
-              alt={provider.provider_name}
-              style={{ width: '60px', marginRight: '15px' }}
-            />
-            <h5 className="mb-0">{provider.provider_name} Subscription</h5>
+            {providerLogo ? (
+              <img
+                src={providerLogo}
+                alt={providerName}
+                style={{ width: '60px', marginRight: '15px' }}
+                onError={handleProviderLogoError}
+              />
+            ) : null}
+            <h5 className="mb-0">{providerName} Subscription</h5>
           </div>
         </ModalHeader>
 

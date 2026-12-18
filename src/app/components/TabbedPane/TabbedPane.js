@@ -84,6 +84,44 @@ function resolveVisiblePlanAmount(plan = {}, pricingMeta = null) {
   return Number.isFinite(backendAmount) && backendAmount > 0 ? backendAmount : 0;
 }
 
+function getPlanRowDetails(plan = {}, durationLabel = '', selectedNetwork = '') {
+  const packageName = String(plan?.package_name || plan?.name || '').trim();
+  const sizeMatch = packageName.match(/\d+(?:\.\d+)?\s*(?:KB|MB|GB|TB)/i);
+  const sizeValue = String(
+    plan?.data_size || plan?.package_size || sizeMatch?.[0] || packageName || 'Data plan'
+  ).trim();
+  const size = sizeValue
+    .replace(/(\d+(?:\.\d+)?)\s*-\s*(KB|MB|GB|TB)\b/i, '$1$2')
+    .replace(/(\d+(?:\.\d+)?)\s+(KB|MB|GB|TB)\b/i, '$1$2')
+    .toUpperCase();
+  const validityValue =
+    plan?.validity ??
+    plan?.package_validity ??
+    plan?.validity_days ??
+    plan?.duration ??
+    '';
+  const validityText = String(validityValue).trim();
+  const validity = durationLabel || (
+    validityText && validityText.toLowerCase() !== 'validity'
+      ? validityText
+      : ''
+  );
+  const planName = packageName
+    .replace(sizeMatch?.[0] || '', '')
+    .replace(/\b(?:daily|weekly|monthly|yearly|annually|validity)\b/gi, '')
+    .replace(/\b\d+\s*(?:days?|weeks?|months?|years?)\b/gi, '')
+    .replace(/[\s|•,–—-]+/g, ' ')
+    .trim();
+
+  return {
+    size,
+    name: cleanAndCapitalize(
+      planName || cleanAndCapitalize(selectedNetwork) || 'Data plan'
+    ),
+    validity: validity || 'Validity',
+  };
+}
+
 const groupPlansByDuration = (plans = []) => {
   const grouped = {};
   const keywordMap = {
@@ -164,6 +202,7 @@ export default function TabbedPane({
   selectedPlanCode: controlledPlanCode,
   onSelectedTabChange,
   onPlanSelect,
+  onPlanDeselect,
 }) {
   const [selectedPlanData, setSelectedPlanData] = React.useState(null);
   const [selectedTabKey, setSelectedTabKey] = React.useState('');
@@ -221,10 +260,123 @@ export default function TabbedPane({
     return null;
   }
 
-  const activePlans = (visiblePlansByKey[activeTabKey] || []).slice(0, 8);
+  const activePlans = (visiblePlansByKey[activeTabKey] || []).slice(0, 1);
 
   return (
     <div className="home-plan-filter" aria-label="Available data plans">
+      <style>{`
+        .home-data-plan-row {
+          align-items: center;
+          background: #fff;
+          border: 1px solid #e2e8f0;
+          border-radius: 13px;
+          box-shadow: 0 3px 9px rgba(20, 31, 55, 0.06);
+          box-sizing: border-box;
+          color: #172033;
+          display: flex;
+          font: inherit;
+          gap: 14px;
+          justify-content: space-between;
+          margin: 0 0 10px;
+          min-height: 68px;
+          padding: 6px 14px;
+          width: 100%;
+          text-align: left;
+          cursor: pointer;
+        }
+        .home-data-plan-row.selected {
+          border: 2px solid #2857df;
+        }
+        .home-data-plan-row:hover { border-color: #c6d2e7; }
+        .home-data-plan-row:focus-visible { outline: 3px solid rgba(40, 87, 223, 0.3); outline-offset: 2px; }
+        .home-data-plan-copy { min-width: 0; flex: 1; }
+        .home-data-plan-heading {
+          align-items: center;
+          display: flex;
+          flex-wrap: wrap;
+          gap: 4px 8px;
+        }
+        .home-data-plan-size {
+          color: #172033;
+          font-size: clamp(19px, 2vw, 25px);
+          font-weight: 750;
+          letter-spacing: -0.04em;
+          line-height: 1.05;
+        }
+        .home-data-plan-separator { color: #bdc4d0; font-size: 16px; }
+        .home-data-plan-name {
+          color: #172033;
+          font-size: 14px;
+          font-weight: 650;
+        }
+        .home-data-plan-validity {
+          color: #687386;
+          font-size: 11px;
+          margin-top: 2px;
+        }
+        .home-data-plan-actions {
+          align-items: center;
+          display: flex;
+          flex: 0 0 auto;
+          gap: 12px;
+        }
+        .home-data-plan-price { min-width: 70px; text-align: right; }
+        .home-data-plan-amount {
+          color: #2545bd;
+          display: block;
+          font-size: 20px;
+          font-weight: 750;
+          line-height: 1.1;
+          white-space: nowrap;
+        }
+        .home-data-plan-payment {
+          color: #687386;
+          font-size: 10px;
+          margin-top: 2px;
+          white-space: nowrap;
+        }
+        .home-data-plan-select {
+          align-items: center;
+          background: #fff;
+          border: 1px solid #d7deeb;
+          border-radius: 50%;
+          color: #2857df;
+          display: inline-grid;
+          flex: 0 0 auto;
+          justify-content: center;
+          place-items: center;
+          width: 28px;
+          height: 28px;
+          padding: 0;
+        }
+        .home-data-plan-select svg { display: block; width: 14px; height: 14px; }
+        .home-data-plan-row.selected .home-data-plan-select {
+          background: #2857df;
+          border-color: #2857df;
+          color: #fff;
+        }
+        .home-data-plan-row:hover .home-data-plan-select { border-color: #b8c7e5; }
+        .home-data-plan-row.selected:hover .home-data-plan-select { background: #1748c5; border-color: #1748c5; }
+        @media (max-width: 680px) {
+          .home-data-plan-row {
+            gap: 8px;
+            padding: 6px 11px;
+          }
+          .home-data-plan-heading { gap: 3px 5px; }
+          .home-data-plan-name { font-size: 13px; }
+          .home-data-plan-actions { gap: 8px; }
+          .home-data-plan-price { min-width: 0; text-align: right; }
+          .home-data-plan-amount { font-size: 18px; }
+          .home-data-plan-payment { font-size: 9px; }
+          .home-data-plan-select { width: 28px; height: 28px; }
+        }
+        @media (max-width: 380px) {
+          .home-data-plan-row { padding: 5px 8px; }
+          .home-data-plan-actions { gap: 6px; }
+          .home-data-plan-amount { font-size: 16px; }
+          .home-data-plan-select { width: 26px; height: 26px; }
+        }
+      `}</style>
       <div className="home-duration-filter" role="tablist" aria-label="Plan duration">
         {planKeys.map((key) => (
           <button
@@ -247,27 +399,62 @@ export default function TabbedPane({
         {activePlans.map((plan, index) => {
           const pricingMeta = getDataPlanPricingMeta(plan.package_api_code);
           const displayAmount = resolveVisiblePlanAmount(plan, pricingMeta);
+          const planDetails = getPlanRowDetails(plan, activeTabKey, selectedNetwork);
           const isSelected =
             plan.package_api_code === selectedPlanCode ||
             plan.package_code === selectedPlanCode;
 
           return (
-            <button
+            <div
+              role="button"
+              tabIndex={0}
+              aria-pressed={isSelected}
+              aria-label={`${isSelected ? 'Deselect' : 'Select'} ${planDetails.size} ${planDetails.name} data plan`}
               key={`${activeTabKey}-${plan.package_api_code}-${index}`}
-              type="button"
-              className={`home-plan-filter-row${isSelected ? ' active' : ''}`}
+              className={`home-data-plan-row${isSelected ? ' selected' : ''}`}
               onClick={() => {
+                if (isSelected) {
+                  onPlanDeselect?.(plan, activeTabKey);
+                  if (!onPlanDeselect) setSelectedPlanData(null);
+                  return;
+                }
                 setSelectedPlanData(plan);
                 onPlanSelect?.(plan, activeTabKey);
               }}
+              onKeyDown={(event) => {
+                if (event.key === 'Enter' || event.key === ' ') {
+                  event.preventDefault();
+                  event.currentTarget.click();
+                }
+              }}
             >
-              <span className="home-plan-filter-name">
-                {plan.package_name}
-                {plan.isNew ? <small>New</small> : null}
-              </span>
-              {isSelected ? <span aria-hidden="true">✓</span> : null}
-              <strong>{formatToNaira(displayAmount)}</strong>
-            </button>
+              <div className="home-data-plan-copy">
+                <div className="home-data-plan-heading">
+                  <strong className="home-data-plan-size">{planDetails.size}</strong>
+                  <span className="home-data-plan-separator" aria-hidden="true">•</span>
+                  <span className="home-data-plan-name">{planDetails.name}</span>
+                  {plan.isNew ? <small>New</small> : null}
+                </div>
+                <div className="home-data-plan-validity">Validity: {planDetails.validity}</div>
+              </div>
+              <div className="home-data-plan-actions">
+                <div className="home-data-plan-price">
+                  <strong className="home-data-plan-amount">{formatToNaira(displayAmount)}</strong>
+                  <div className="home-data-plan-payment">One-time payment</div>
+                </div>
+                <span className="home-data-plan-select" aria-hidden="true">
+                  {isSelected ? (
+                    <svg viewBox="0 0 16 16" fill="none" focusable="false">
+                      <path d="m3.5 8.2 2.8 2.8 6.2-6.3" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
+                    </svg>
+                  ) : (
+                    <svg viewBox="0 0 16 16" fill="none" focusable="false">
+                      <path d="M8 3.5v9M3.5 8h9" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
+                    </svg>
+                  )}
+                </span>
+              </div>
+            </div>
           );
         })}
       </div>

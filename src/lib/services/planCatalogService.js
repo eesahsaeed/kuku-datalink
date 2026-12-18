@@ -147,7 +147,7 @@ function buildPlanOverrideSnapshotRecord(record = {}) {
     package_original_amount: packageOriginalAmount,
     originalPrice: packageOriginalAmount,
     sellingPrice: normalizeNumber(record?.sellingPrice),
-    isNew: Boolean(record?.isNew),
+    isNew: Boolean(record?.isNewPlan ?? record?.isNew),
     commission: normalizeNumber(record?.commission),
     charges: normalizeNumber(record?.charges),
     fee: normalizeNumber(record?.fee),
@@ -334,7 +334,7 @@ async function upsertPlanOverrideRecord(payload = {}, identity = {}) {
     sellingPrice: normalizeNumber(
       payload?.sellingPrice ?? identity?.sellingPrice
     ),
-    isNew: Boolean(
+    isNewPlan: Boolean(
       payload?.isNew !== undefined ? payload.isNew : identity?.isNew
     ),
     commission: normalizeNumber(payload?.commission ?? identity?.commission),

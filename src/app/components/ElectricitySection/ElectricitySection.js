@@ -83,7 +83,12 @@ const ElectricitySection = ({ onActivateView }) => {
           Electricity payments (Prepaid/Postpaid) in Nigeria
         </p>
 
-        <div className="other-service-sub-row other-service-scroll-row kuku-scrollbar kuku-scrollbar-x">
+        <div
+          className="other-service-sub-row other-service-scroll-row kuku-scrollbar kuku-scrollbar-x"
+          role="region"
+          aria-label="Utility bill providers"
+          tabIndex={0}
+        >
           {providers.length > 0 ? (
             providers.map((sub, j) => (
               <OtherServicesCard

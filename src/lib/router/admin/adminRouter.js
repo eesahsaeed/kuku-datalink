@@ -2297,10 +2297,15 @@ router.post("/plan/save", async (req, res) => {
       });
     }
 
+    const { isNew: legacyIsNew, ...planFields } = req.body || {};
+    const requestedIsNew = req.body?.isNewPlan ?? legacyIsNew;
     const planRes = await Plan.findOneAndUpdate(
       { planCode },
       {
-        ...req.body,
+        ...planFields,
+        ...(requestedIsNew !== undefined
+          ? { isNewPlan: requestedIsNew }
+          : {}),
         planCode,
         packageCode:
           req.body?.packageCode ||
@@ -2316,10 +2321,14 @@ router.post("/plan/save", async (req, res) => {
       }
     ).lean();
 
-  return res.json({
-    success: true,
-    data: planRes,
-  });
+    const { isNewPlan, ...publicPlanRes } = planRes || {};
+    return res.json({
+      success: true,
+      data: {
+        ...publicPlanRes,
+        isNew: Boolean(isNewPlan ?? planRes?.isNew),
+      },
+    });
   } catch(err){
     console.error('[admin/plans/save-plan] Error:', err);
 

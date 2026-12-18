@@ -170,10 +170,12 @@ export const readPlanOverrides = async () => {
     const planTime = new Date(plan.updatedAt || plan.createdAt || 0).getTime();
 
     if (!existingPlan || planTime >= existingTime) {
+      const { isNewPlan, ...planFields } = plan;
       plansByCode.set(planCode.toUpperCase(), {
-        ...plan,
+        ...planFields,
         planCode,
         packageCode: plan.packageCode || planCode,
+        isNew: Boolean(isNewPlan ?? plan.isNew),
       });
     }
   });

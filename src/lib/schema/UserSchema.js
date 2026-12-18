@@ -278,10 +278,7 @@ const UserSchema = new mongoose.Schema(
   }
 );
 
-// Explicitly define sparse indexes for extra safety
-UserSchema.index({ emailAddress: 1 });
-UserSchema.index({ 'wallet.walletId': 1 }, { sparse: true, unique: true });
-UserSchema.index({ bvn: 1 }, { sparse: true, unique: true });
+// Unique path options define the email, wallet ID, and BVN indexes.
 UserSchema.index({ lastActive: 1 });
 UserSchema.index(
   { _id: 1, 'electricityBeneficiaries.meterNumber': 1 },

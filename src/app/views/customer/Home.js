@@ -1,23 +1,15 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import classNames from 'classnames';
-import {
-  Alert,
-  Button,
-  ButtonGroup,
-  Card,
-  CardHeader,
-  CardBody,
-  CardTitle,
-  Row,
-  Col,
-
-} from 'components/ui/primitives';
 import { toast } from 'sonner';
-import { useSearchParams, useNavigate, useLocation } from 'react-router-dom';
+import { useSearchParams, useNavigate } from 'react-router-dom';
 import axios from 'axios';
 
 import {
   airtimeProviders,
+  buildAuthNavigationTarget,
+  getUser,
+  setPendingAuthRedirect,
+  USER_SESSION_UPDATED_EVENT,
 } from '../../../lib/helper';
 import TabbedPane from 'components/TabbedPane/TabbedPane';
 import Loading from 'components/Loading/Loading';
@@ -31,13 +23,15 @@ import NINEMOBILE from 'NetworkProviders/9MOBILE/9MOBILE';
 
 import ElectricitySection from 'components/ElectricitySection/ElectricitySection';
 import TvSection from 'components/TvSection/TvSection';
-import InternetSection from 'components/InternetSection/InternetSection';
 import WebDevelopmentSection from 'components/WebDevelopmentSection/WebDevelopmentSection';
+import { useSocket } from '../../contexts/SocketContext';
 import {
   readDataPurchaseSelection,
   saveDataPurchaseSelection,
   getDataPlanCode,
 } from '../../utils/dataPurchaseJourney';
+
+import "./Home.css";
 
 const NETWORK_PARAM_TO_LABEL = {
   mtn: 'MTN',
@@ -78,19 +72,36 @@ const normalizePurchaseView = (value = '') => {
 const getPrimaryPurchaseLabel = (purchaseView = 'data') =>
   normalizePurchaseView(purchaseView) === 'airtime' ? 'Airtime' : 'Data';
 
-const isPrimaryPurchaseView = (purchaseView = 'data') => {
-  const normalizedPurchaseView = normalizePurchaseView(purchaseView);
-  return (
-    normalizedPurchaseView === 'airtime' || normalizedPurchaseView === 'data'
-  );
-};
-
 const sanitizeDigits = (value = '') => String(value || '').replace(/\D/g, '');
+
+const formatWalletBalance = (value) =>
+  new Intl.NumberFormat('en-NG', {
+    style: 'currency',
+    currency: 'NGN',
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2,
+  }).format(value);
+
+const hasAuthenticatedSession = () => {
+  if (typeof window === 'undefined') return false;
+
+  try {
+    return ['accessToken', 'access_token', 'authToken', 'token', 'user'].some((key) => {
+      const value = window.localStorage.getItem(key);
+      return value && !['null', 'undefined', 'false', '{}'].includes(value.trim());
+    });
+  } catch {
+    return false;
+  }
+};
 
 function Home() {
   const [searchParams, setSearchParams] = useSearchParams();
   const navigate = useNavigate();
-  const location = useLocation();
+  const socket = useSocket();
+  const [user, setUser] = useState(() => getUser());
+  const [walletBalance, setWalletBalance] = useState(null);
+  const [rewardPoints, setRewardPoints] = useState(null);
   const initialPurchaseState = React.useMemo(() => {
     const storedSelection = readDataPurchaseSelection();
     const purchaseNetworkParam = String(
@@ -120,9 +131,6 @@ function Home() {
   // UI states
   const [loading, setLoading] = useState(true);
   const [catalogError, setCatalogError] = useState('');
-  const [activePurchaseView, setActivePurchaseView] = useState(
-    initialPurchaseState.purchaseView
-  );
   const [airtimeOrdata, setAirtimeOrData] = useState(
     initialPurchaseState.primaryPurchaseView
   );
@@ -149,9 +157,111 @@ function Home() {
     airtel: [],
     '9mobile': [],
   });
+  const isAuthenticated = hasAuthenticatedSession();
+  const firstName = String(user?.fullName || '').trim().split(/\s+/)[0] || 'there';
 
   const notifySuccess = (message) => toast.success(message);
   const purchaseSearch = searchParams.toString();
+
+  useEffect(() => {
+    const syncUser = () => setUser(getUser());
+    const syncStoredUser = (event) => {
+      if (event.key === 'user') syncUser();
+    };
+
+    window.addEventListener(USER_SESSION_UPDATED_EVENT, syncUser);
+    window.addEventListener('storage', syncStoredUser);
+    return () => {
+      window.removeEventListener(USER_SESSION_UPDATED_EVENT, syncUser);
+      window.removeEventListener('storage', syncStoredUser);
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!user?.token) {
+      setWalletBalance(null);
+      setRewardPoints(null);
+      return;
+    }
+
+    setWalletBalance(null);
+    setRewardPoints(null);
+    let isCurrent = true;
+    const headers = { Authorization: `Bearer ${user.token}` };
+
+    Promise.allSettled([
+      axios.get('/api/wallet/me', { headers }),
+      axios.get('/api/reward/points', { headers }),
+    ]).then(([walletResult, pointsResult]) => {
+      if (!isCurrent) return;
+
+      const wallet = walletResult.status === 'fulfilled'
+        ? walletResult.value.data?.wallet
+        : null;
+      const balance = Number(wallet?.balance);
+      setWalletBalance(
+        walletResult.status === 'fulfilled' &&
+          walletResult.value.data?.success &&
+          Number.isFinite(balance)
+          ? balance
+          : null
+      );
+
+      const points = Number(
+        pointsResult.status === 'fulfilled'
+          ? pointsResult.value.data?.data?.points
+          : NaN
+      );
+      setRewardPoints(
+        pointsResult.status === 'fulfilled' &&
+          pointsResult.value.data?.success &&
+          Number.isFinite(points)
+          ? points
+          : null
+      );
+    });
+
+    return () => {
+      isCurrent = false;
+    };
+  }, [user?.token]);
+
+  useEffect(() => {
+    if (!socket) return undefined;
+
+    const syncWalletBalance = (payload = {}) => {
+      const eventUserId = String(
+        payload?.userId || payload?.user?._id || payload?.user?.id || ''
+      ).trim();
+      const currentUserId = String(user?._id || user?.id || '').trim();
+      const balance = Number(
+        payload?.newBalance ?? payload?.balance ?? payload?.walletBalance
+      );
+      if (
+        eventUserId &&
+        currentUserId &&
+        eventUserId === currentUserId &&
+        Number.isFinite(balance)
+      ) {
+        setWalletBalance(balance);
+      }
+    };
+
+    socket.on('wallet:updated', syncWalletBalance);
+    socket.on('wallet-balance-update', syncWalletBalance);
+    socket.on('new-transaction', syncWalletBalance);
+    return () => {
+      socket.off('wallet:updated', syncWalletBalance);
+      socket.off('wallet-balance-update', syncWalletBalance);
+      socket.off('new-transaction', syncWalletBalance);
+    };
+  }, [socket, user?._id, user?.id]);
+
+  const handleGuestSignup = () => {
+    const returnTo = `${window.location.pathname}${window.location.search}`;
+    setPendingAuthRedirect(returnTo);
+    navigate(buildAuthNavigationTarget('/signup', returnTo));
+  };
 
   const persistDataSelection = useCallback(
     (selection = {}) => {
@@ -236,6 +346,17 @@ function Home() {
     [persistDataSelection, selectedNetwork]
   );
 
+  const handlePlanDeselect = useCallback(() => {
+    setSelectedPlanCode('');
+    setSelectedDataPlan(null);
+    setIsDataPurchaseOpen(false);
+    persistDataSelection({
+      network: selectedNetwork,
+      duration: selectedPlanGroup,
+      planCode: '',
+    });
+  }, [persistDataSelection, selectedNetwork, selectedPlanGroup]);
+
   const closeDataPurchase = useCallback(() => {
     setIsDataPurchaseOpen(false);
   }, []);
@@ -243,6 +364,17 @@ function Home() {
   const openAirtimePurchase = useCallback(() => {
     setIsAirtimePurchaseOpen(true);
   }, []);
+
+  const handlePrimaryViewChange = useCallback(
+    (view) => {
+      const nextView = view === 'Airtime' ? 'airtime' : 'data';
+      setAirtimeOrData(view);
+      const nextParams = new URLSearchParams(searchParams);
+      nextParams.set('purchaseView', nextView);
+      setSearchParams(nextParams, { replace: true });
+    },
+    [searchParams, setSearchParams]
+  );
 
   const closeAirtimePurchase = useCallback(() => {
     setIsAirtimePurchaseOpen(false);
@@ -288,192 +420,107 @@ function Home() {
 
   return (
     <>
-      <div className="content">
-        <div style={{ position: 'relative' }}>
-          <Row>
-            <Col xs="12">
-              <Card className="card-chart">
-                <CardHeader>
-                  <Row className="align-items-center home-service-toggle-row">
-                    <Col
-                      sm="6"
-                      className="d-flex justify-content-start mb-2 mb-sm-0"
-                    >
-                      <ButtonGroup
-                        className="btn-group-toggle service-toggle-group"
-                        data-toggle="buttons"
-                      >
-                        <Button
-                          color="info"
-                          size="sm"
-                          className={classNames(
-                            'btn-simple service-toggle-pill',
-                            {
-                              active: airtimeOrdata === 'Data',
-                            }
-                          )}
-                          onClick={() => {
-                            setAirtimeOrData('Data');
-                          }}
-                        >
-                          Data
-                        </Button>
-                        <Button
-                          color="info"
-                          size="sm"
-                          className={classNames(
-                            'btn-simple service-toggle-pill',
-                            {
-                              active: airtimeOrdata === 'Airtime',
-                            }
-                          )}
-                          onClick={() => {
-                            setAirtimeOrData('Airtime');
-                          }}
-                        >
-                          Airtime
-                        </Button>
-                      </ButtonGroup>
-                    </Col>
-                    <Col sm="6" className="text-left text-sm-right">
-                      <CardTitle tag="h2" className="home-service-toggle-label">
-                        {String(airtimeOrdata || '').toUpperCase()}
-                      </CardTitle>
-                    </Col>
-                  </Row>
-                </CardHeader>
-
-                <CardBody>
-                  {catalogError ? (
-                    <Alert color="danger" className="mb-0">
-                      {catalogError}
-                    </Alert>
-                  ) : loading ? (
-                    <div className="text-center py-5">
-                      <Loading />
-                      <p className="text-muted mt-3 mb-0">
-                        Loading data providers...
-                      </p>
+      <div className="kuku-home-content">
+          {isAuthenticated ? (
+            <div className="kuku-mobile-welcome">
+              <h2>Hello, {firstName}</h2>
+              <div className="kuku-welcome-badges">
+                <span className="kuku-wallet-badge">
+                  <i className="fas fa-wallet" aria-hidden="true" />
+                  <span>Wallet:</span>
+                  <strong>
+                    {walletBalance === null
+                      ? 'Loading…'
+                      : formatWalletBalance(walletBalance)}
+                  </strong>
+                </span>
+                <span className="kuku-points-badge" aria-label={`${rewardPoints == null ? 'Unavailable' : rewardPoints.toLocaleString('en-NG')} reward points`}>
+                  <i className="fas fa-medal" aria-hidden="true" />
+                  <strong>
+                    {rewardPoints == null
+                      ? '—'
+                      : rewardPoints.toLocaleString('en-NG')}
+                  </strong>
+                  <span>PTS</span>
+                </span>
+              </div>
+            </div>
+          ) : null}
+          <section className="kuku-home-card kuku-purchase-card" aria-label="Purchase data or airtime">
+            {!isAuthenticated ? (
+              <button
+                type="button"
+                className="kuku-guest-promo"
+                onClick={handleGuestSignup}
+              >
+                <span className="kuku-guest-promo-icon">
+                  <i className="fas fa-gift" aria-hidden="true" />
+                </span>
+                <span className="kuku-guest-promo-copy">
+                  Sign up to unlock special data discounts &amp; 0% funding fees
+                </span>
+                <i className="fas fa-chevron-right kuku-guest-promo-arrow" aria-hidden="true" />
+              </button>
+            ) : null}
+            <div className="kuku-purchase-head">
+              <div className="kuku-segmented" role="group" aria-label="Choose service">
+                <button className={classNames({ active: airtimeOrdata === 'Data' })} onClick={() => handlePrimaryViewChange('Data')}>Data</button>
+                <button className={classNames({ active: airtimeOrdata === 'Airtime' })} onClick={() => handlePrimaryViewChange('Airtime')}>Airtime</button>
+              </div>
+            </div>
+            {catalogError ? <div role="alert" className="kuku-airtime-panel">{catalogError}</div> : loading ? (
+              <div className="text-center py-4"><Loading /><p className="text-muted mt-3 mb-0">Loading data providers...</p></div>
+            ) : (
+              <>
+                <div className="kuku-network-grid">
+                  <div className={classNames('kuku-network-option kuku-network-mtn', { selected: airtimeOrdata === 'Data' ? selectedNetwork === 'mtn' : selectedAirtimeNetwork === 'MTN' })}>
+                    <MTN network={airtimeOrdata === 'Data' ? selectedNetwork : selectedAirtimeNetwork.toLowerCase()} handleNetworkChange={() => airtimeOrdata === 'Data' ? handleNetworkSelect('mtn') : setSelectedAirtimeNetwork('MTN')} isLoading={false} />
+                    <span className="kuku-network-label">MTN</span>
+                    {(airtimeOrdata === 'Data' ? selectedNetwork === 'mtn' : selectedAirtimeNetwork === 'MTN') && <span className="kuku-network-selected-check" aria-label="Selected">✓</span>}
+                  </div>
+                  <div className={classNames('kuku-network-option kuku-network-glo', { selected: airtimeOrdata === 'Data' ? selectedNetwork === 'glo' : selectedAirtimeNetwork === 'GLO' })}>
+                    <GLO network={airtimeOrdata === 'Data' ? selectedNetwork : selectedAirtimeNetwork.toLowerCase()} handleNetworkChange={() => airtimeOrdata === 'Data' ? handleNetworkSelect('glo') : setSelectedAirtimeNetwork('GLO')} isLoading={false} />
+                    <span className="kuku-network-label">Glo</span>
+                    {(airtimeOrdata === 'Data' ? selectedNetwork === 'glo' : selectedAirtimeNetwork === 'GLO') && <span className="kuku-network-selected-check" aria-label="Selected">✓</span>}
+                  </div>
+                  <div className={classNames('kuku-network-option kuku-network-airtel', { selected: airtimeOrdata === 'Data' ? selectedNetwork === 'airtel' : selectedAirtimeNetwork === 'AIRTEL' })}>
+                    <AIRTEL network={airtimeOrdata === 'Data' ? selectedNetwork : selectedAirtimeNetwork.toLowerCase()} handleNetworkChange={() => airtimeOrdata === 'Data' ? handleNetworkSelect('airtel') : setSelectedAirtimeNetwork('AIRTEL')} isLoading={false} />
+                    <span className="kuku-network-label">Airtel</span>
+                    {(airtimeOrdata === 'Data' ? selectedNetwork === 'airtel' : selectedAirtimeNetwork === 'AIRTEL') && <span className="kuku-network-selected-check" aria-label="Selected">✓</span>}
+                  </div>
+                  <div className={classNames('kuku-network-option kuku-network-9mobile', { selected: airtimeOrdata === 'Data' ? selectedNetwork === '9mobile' : selectedAirtimeNetwork === 'T2MOBILE' })}>
+                    <NINEMOBILE network={airtimeOrdata === 'Data' ? selectedNetwork : selectedAirtimeNetwork === 'T2MOBILE' ? '9mobile' : selectedAirtimeNetwork.toLowerCase()} handleNetworkChange={() => airtimeOrdata === 'Data' ? handleNetworkSelect('9mobile') : setSelectedAirtimeNetwork('T2MOBILE')} isLoading={false} />
+                    <span className="kuku-network-label">9mobile / T2</span>
+                    {(airtimeOrdata === 'Data' ? selectedNetwork === '9mobile' : selectedAirtimeNetwork === 'T2MOBILE') && <span className="kuku-network-selected-check" aria-label="Selected">✓</span>}
+                  </div>
+                </div>
+                {airtimeOrdata === 'Data' ? (
+                  <>
+                    <div className="kuku-plan-catalog">
+                      <TabbedPane selectedNetwork={selectedNetwork} dataPlans={dataPlans} airtimeOrdata={airtimeOrdata} selectedTabKey={selectedPlanGroup} selectedPlanCode={selectedPlanCode} onSelectedTabChange={handleDurationSelect} onPlanSelect={handlePlanSelect} onPlanDeselect={handlePlanDeselect} />
                     </div>
-                  ) : (
-                    <>
-                      <div className="network-area">
-                        <MTN
-                          network={
-                            airtimeOrdata === 'Data'
-                              ? selectedNetwork
-                              : selectedAirtimeNetwork.toLowerCase()
-                          }
-                          handleNetworkChange={() =>
-                            airtimeOrdata === 'Data'
-                              ? handleNetworkSelect('mtn')
-                              : setSelectedAirtimeNetwork('MTN')
-                          }
-                          isLoading={loading && airtimeOrdata === 'Data' && selectedNetwork === 'mtn'}
-                        />
-                        <GLO
-                          network={
-                            airtimeOrdata === 'Data'
-                              ? selectedNetwork
-                              : selectedAirtimeNetwork.toLowerCase()
-                          }
-                          handleNetworkChange={() =>
-                            airtimeOrdata === 'Data'
-                              ? handleNetworkSelect('glo')
-                              : setSelectedAirtimeNetwork('GLO')
-                          }
-                          isLoading={loading && airtimeOrdata === 'Data' && selectedNetwork === 'glo'}
-                        />
-                        <AIRTEL
-                          network={
-                            airtimeOrdata === 'Data'
-                              ? selectedNetwork
-                              : selectedAirtimeNetwork.toLowerCase()
-                          }
-                          handleNetworkChange={() =>
-                            airtimeOrdata === 'Data'
-                              ? handleNetworkSelect('airtel')
-                              : setSelectedAirtimeNetwork('AIRTEL')
-                          }
-                          isLoading={loading && airtimeOrdata === 'Data' && selectedNetwork === 'airtel'}
-                        />
-                        <NINEMOBILE
-                          network={
-                            airtimeOrdata === 'Data'
-                              ? selectedNetwork
-                              : selectedAirtimeNetwork === 'T2MOBILE'
-                              ? '9mobile'
-                              : selectedAirtimeNetwork.toLowerCase()
-                          }
-                          handleNetworkChange={() =>
-                            airtimeOrdata === 'Data'
-                              ? handleNetworkSelect('9mobile')
-                              : setSelectedAirtimeNetwork('T2MOBILE')
-                          }
-                          isLoading={loading && airtimeOrdata === 'Data' && selectedNetwork === '9mobile'}
-                        />
-                      </div>
-                      {airtimeOrdata === 'Data' ? (
-                        <TabbedPane
-                          selectedNetwork={selectedNetwork}
-                          dataPlans={dataPlans}
-                          airtimeOrdata={airtimeOrdata}
-                          selectedTabKey={selectedPlanGroup}
-                          selectedPlanCode={selectedPlanCode}
-                          onSelectedTabChange={handleDurationSelect}
-                          onPlanSelect={handlePlanSelect}
-                        />
-                      ) : (
-                        <div className="airtime-home-filter-panel">
-                          <h3>{airtimeProviders[selectedAirtimeNetwork]?.provider_name} airtime</h3>
-                          <p>
-                            Choose a provider, then continue to enter the phone number and amount.
-                          </p>
-                          <Button color="primary" onClick={openAirtimePurchase}>
-                            Continue with Airtime
-                          </Button>
-                        </div>
-                      )}
-                    </>
-                  )}
-                </CardBody>
-              </Card>
-              {selectedDataPlan ? (
-                <DataModal
-                  dataPlan={selectedDataPlan}
-                  isOpen={isDataPurchaseOpen}
-                  toggleModal={closeDataPurchase}
-                  onRequireAuth={(target) => navigate(target)}
-                />
-              ) : null}
-              <AirtimeModal
-                networkProvider={selectedAirtimeNetwork}
-                isOpen={isAirtimePurchaseOpen}
-                toggleModal={closeAirtimePurchase}
-                draftState={airtimeDraft}
-                onDraftChange={setAirtimeDraft}
-                onRequireAuth={(target) => navigate(target)}
-              />
-            </Col>
-          </Row>
+                  </>
+                ) : (
+                  <div className="kuku-airtime-panel">
+                    <h3>{airtimeProviders[selectedAirtimeNetwork]?.provider_name} airtime</h3>
+                    <p>Choose a provider, then enter the phone number and amount.</p>
+                    <button className="kuku-primary-button" onClick={openAirtimePurchase}>Continue with Airtime</button>
+                  </div>
+                )}
+              </>
+            )}
+          </section>
 
-          {/* Other Services */}
-          <Row>
-            <Col md="12">
-              <Card>
-                <CardHeader>
-                  <CardTitle tag="h2">Other Services</CardTitle>
-                </CardHeader>
-                <CardBody className="services-container">
-                  <TvSection />
-                  <InternetSection />
-                  <ElectricitySection />
-                  <WebDevelopmentSection />
-                </CardBody>
-              </Card>
-            </Col>
-          </Row>
-        </div>
+          {isAuthenticated && <section className="kuku-services-section">
+            <h2 className="kuku-section-heading"><span className="kuku-desktop-heading">Other Services</span><span className="kuku-mobile-heading">{isAuthenticated ? 'Quick Services' : 'Quick Purchase'}</span></h2>
+            <div className="kuku-services-components">
+              <TvSection />
+              <ElectricitySection />
+              <WebDevelopmentSection />
+            </div>
+          </section>}
+          {selectedDataPlan ? <DataModal dataPlan={selectedDataPlan} isOpen={isDataPurchaseOpen} toggleModal={closeDataPurchase} onRequireAuth={(target) => navigate(target)} /> : null}
+          <AirtimeModal networkProvider={selectedAirtimeNetwork} isOpen={isAirtimePurchaseOpen} toggleModal={closeAirtimePurchase} draftState={airtimeDraft} onDraftChange={setAirtimeDraft} onRequireAuth={(target) => navigate(target)} />
       </div>
     </>
   );

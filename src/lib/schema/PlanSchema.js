@@ -72,7 +72,7 @@ const PlanSchema = new mongoose.Schema({
     lowercase: true,
     default: 'aidapay',
   },
-  isNew: {
+  isNewPlan: {
     type: Boolean,
     default: true
   },

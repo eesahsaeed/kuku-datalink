@@ -11,7 +11,6 @@ const TransactionSchema = new mongoose.Schema(
 
     type: {
       type: String,
-      sparse: true,
       required: true,
     },
 
@@ -29,8 +28,9 @@ const TransactionSchema = new mongoose.Schema(
     reference: {
       type: String,
       trim: true,
-      sparse: true, // ← kept sparse
-      // unique + default generation moved to pre-save
+      sparse: true,
+      unique: true,
+      // Default generation moved to pre-save.
     },
 
     description: {
@@ -126,7 +126,6 @@ TransactionSchema.pre('save', function () {
 
 // Indexes
 TransactionSchema.index({ userId: 1, createdAt: -1 });
-TransactionSchema.index({ reference: 1 }, { sparse: true, unique: true });
 TransactionSchema.index({ status: 1 });
 TransactionSchema.index({ type: 1 });
 

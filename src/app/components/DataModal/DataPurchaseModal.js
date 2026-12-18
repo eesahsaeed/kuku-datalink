@@ -1036,6 +1036,9 @@ function DataModal({
           className="service-purchase-modal-body"
           disableCustomScrollbar
         >
+          <style>{`@media (max-width: 575.98px) {
+            .service-purchase-response { font-size: 0.875rem; }
+          }`}</style>
           <CelebrationConfetti
             active={showConfetti && result?.success && !result?.processing}
             onComplete={() => setShowConfetti(false)}
@@ -1050,6 +1053,7 @@ function DataModal({
                     ? 'success'
                     : 'danger'
               }
+              className="service-purchase-response"
             >
               {result.message}
             </Alert>

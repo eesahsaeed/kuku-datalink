@@ -78,7 +78,6 @@ const walletFundingSchema = new mongoose.Schema(
 );
 
 walletFundingSchema.index({ user: 1, createdAt: -1 });
-walletFundingSchema.index({ reference: 1 }, { unique: true });
 
 const WalletFunding =
   mongoose.models.WalletFunding ||
