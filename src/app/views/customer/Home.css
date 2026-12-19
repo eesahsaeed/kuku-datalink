@@ -13,7 +13,7 @@
 
 .kuku-home-card {
   border: 1px solid var(--kuku-line);
-  border-radius: 13px;
+  border-radius: 10px;
   background: #fff;
   box-shadow: 0 5px 14px rgba(28, 47, 82, 0.055);
 }
@@ -75,7 +75,7 @@
   justify-content: center;
   padding: 8px;
   border: 1px solid #dce3ee;
-  border-radius: 11px;
+  border-radius: 10px;
   background: #fff;
   box-shadow: 0 2px 5px rgba(28, 47, 82, 0.05);
 }
@@ -237,7 +237,7 @@
   align-items: stretch;
   padding: 13px !important;
   border: 1px solid #e2e8f0 !important;
-  border-radius: 11px !important;
+  border-radius: 10px !important;
   background: #fff !important;
   box-shadow: none !important;
   overflow: visible;

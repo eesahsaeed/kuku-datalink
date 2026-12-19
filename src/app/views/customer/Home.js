@@ -512,7 +512,10 @@ function Home() {
           </section>
 
           {isAuthenticated && <section className="kuku-services-section">
-            <h2 className="kuku-section-heading"><span className="kuku-desktop-heading">Other Services</span><span className="kuku-mobile-heading">{isAuthenticated ? 'Quick Services' : 'Quick Purchase'}</span></h2>
+            <h2 className="kuku-section-heading">
+              <span className="kuku-desktop-heading">Other Services</span>
+              <span className="kuku-mobile-heading">{isAuthenticated ? 'Quick Services' : 'Quick Purchase'}</span>
+            </h2>
             <div className="kuku-services-components">
               <TvSection />
               <ElectricitySection />

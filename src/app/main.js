@@ -1,3 +1,6 @@
+import 'core-js/stable';
+import 'regenerator-runtime/runtime';
+
 import React, { useEffect } from 'react';
 import ReactDOM from 'react-dom/client';
 import { BrowserRouter, Route, Routes, Navigate } from 'react-router-dom';
@@ -185,51 +188,66 @@ function UserSessionBootstrap() {
   return null;
 }
 
-const root = ReactDOM.createRoot(document.getElementById('root'));
+async function mountApp() {
+  if (typeof window !== 'undefined' && !window.ResizeObserver) {
+    const { default: ResizeObserverPolyfill } = await import(
+      'resize-observer-polyfill'
+    );
+    window.ResizeObserver = ResizeObserverPolyfill;
+  }
 
-root.render(
-  <>
-    <ThemeContextWrapper>
-      <BackgroundColorWrapper>
-        <SocketProvider>
-          <UserSessionBootstrap />
-          <AidapayDataDetailsBootstrap />
-          <BrowserRouter
-            future={{
-              v7_startTransition: true,
-              v7_relativeSplatPath: true,
-            }}
-          >
-            <Routes>
-            <Route path="/*" element={<CustomerLayout />} />
-            <Route path="/admin/*" element={<AdminLayout />} />
-            <Route path="error" element={<E404 />} />
-            <Route path="signup" element={<Signup />} />
-            <Route path="signin" element={<Signin />} />
-            <Route path="confirm-account" element={<ConfirmAccount />} />
-            <Route path="confirm-email/:token" element={<ConfirmEmail />} />
-            <Route
-              path="open-confirm-email/:token"
-              element={<ConfirmEmailLanding />}
-            />
-            <Route path="setup-pin" element={<SetupPin />} />
-            <Route path="forgot-password" element={<ForgotPassword />} />
-            <Route path="forgot-pin" element={<ForgotPin />} />
-            <Route
-              path="open-reset/:token"
-              element={<ResetPasswordLanding />}
-            />
-            <Route path="reset-password/:token" element={<ResetPassword />} />
-            <Route path="open-reset-pin/:token" element={<ResetPinLanding />} />
-            <Route path="reset-pin/:token" element={<ResetPin />} />
-            <Route path="privacy-policy" element={<PrivacyPolicy />} />
-            <Route path="terms-of-service" element={<TermsOfService />} />
-            <Route path="*" element={<Navigate to="/error" replace />} />
-            </Routes>
-          </BrowserRouter>
-        </SocketProvider>
-      </BackgroundColorWrapper>
-    </ThemeContextWrapper>
-    <Toaster />
-  </>
-);
+  if (typeof window !== 'undefined' && !window.IntersectionObserver) {
+    await import('intersection-observer');
+  }
+
+  const root = ReactDOM.createRoot(document.getElementById('root'));
+
+  root.render(
+    <>
+      <ThemeContextWrapper>
+        <BackgroundColorWrapper>
+          <SocketProvider>
+            <UserSessionBootstrap />
+            <AidapayDataDetailsBootstrap />
+            <BrowserRouter
+              future={{
+                v7_startTransition: true,
+                v7_relativeSplatPath: true,
+              }}
+            >
+              <Routes>
+                <Route path="/*" element={<CustomerLayout />} />
+                <Route path="/admin/*" element={<AdminLayout />} />
+                <Route path="error" element={<E404 />} />
+                <Route path="signup" element={<Signup />} />
+                <Route path="signin" element={<Signin />} />
+                <Route path="confirm-account" element={<ConfirmAccount />} />
+                <Route path="confirm-email/:token" element={<ConfirmEmail />} />
+                <Route
+                  path="open-confirm-email/:token"
+                  element={<ConfirmEmailLanding />}
+                />
+                <Route path="setup-pin" element={<SetupPin />} />
+                <Route path="forgot-password" element={<ForgotPassword />} />
+                <Route path="forgot-pin" element={<ForgotPin />} />
+                <Route
+                  path="open-reset/:token"
+                  element={<ResetPasswordLanding />}
+                />
+                <Route path="reset-password/:token" element={<ResetPassword />} />
+                <Route path="open-reset-pin/:token" element={<ResetPinLanding />} />
+                <Route path="reset-pin/:token" element={<ResetPin />} />
+                <Route path="privacy-policy" element={<PrivacyPolicy />} />
+                <Route path="terms-of-service" element={<TermsOfService />} />
+                <Route path="*" element={<Navigate to="/error" replace />} />
+              </Routes>
+            </BrowserRouter>
+          </SocketProvider>
+        </BackgroundColorWrapper>
+      </ThemeContextWrapper>
+      <Toaster />
+    </>
+  );
+}
+
+void mountApp();

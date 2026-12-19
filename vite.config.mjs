@@ -3,6 +3,7 @@ dotenv.config();
 
 import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
+import legacy from '@vitejs/plugin-legacy';
 import tailwindcss from '@tailwindcss/vite';
 import jsconfigPaths from 'vite-jsconfig-paths';
 import { fileURLToPath } from 'node:url';
@@ -31,6 +32,16 @@ export default defineConfig({
       jsxRuntime: 'automatic',
     }),
     jsconfigPaths(),
+    legacy({
+      targets: ['Android >= 4.4', 'Chrome >= 30'],
+      modernTargets: [
+        'Chrome >= 67',
+        'Edge >= 79',
+        'Firefox >= 68',
+        'Safari >= 14',
+      ],
+      additionalLegacyPolyfills: ['regenerator-runtime/runtime'],
+    }),
   ],
   resolve: {
     alias: {
