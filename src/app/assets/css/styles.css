@@ -1856,7 +1856,7 @@
   width: 40px;
   height: 40px;
   border-radius: 50%;
-  background: var(--kuku-gradient-primary);
+  background-color: #1d4ed8 !important;
   border: 0;
   color: white;
   font-weight: 700;
