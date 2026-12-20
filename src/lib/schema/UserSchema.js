@@ -306,6 +306,7 @@ UserSchema.methods.toProfileJSON = function () {
     fullName: this.fullName,
     emailAddress: this.emailAddress,
     phoneNumber: this.phoneNumber,
+    createdAt: this.createdAt || null,
     authType: this.authType,
     roles: normalizedRoleState.roles,
     canAccessAdminDashboard: normalizedRoleState.hasAdminDashboardAccess,

@@ -2,15 +2,12 @@ import React, { useState, useEffect, useRef } from 'react';
 import axios from 'axios';
 import { toast } from 'sonner';
 import {
-  Row,
-  Col,
   Card,
   CardBody,
   CardTitle,
   Button,
   Alert,
   Spinner,
-  Badge,
   Modal,
   ModalHeader,
   ModalBody,
@@ -441,6 +438,7 @@ const AdminDashboard = () => {
     lastEventAt: '',
     error: '',
   });
+  const [socketDetailsOpen, setSocketDetailsOpen] = useState(false);
   const [aidaPayBalance, setAidaPayBalance] = useState(null);
   const [aidaPayBalanceError, setAidaPayBalanceError] = useState('');
   const [paystackBalance, setPaystackBalance] = useState(null);
@@ -464,6 +462,8 @@ const AdminDashboard = () => {
     totalUsers: 0,
     totalProfit: 0,
     todayProfit: 0,
+    totalGain: 0,
+    totalCommission: 0,
     totalTransactions: 0,
     totalTransactionsAll: 0,
     dbStorage: buildDefaultDbStorage(),
@@ -480,6 +480,7 @@ const AdminDashboard = () => {
   const [todayProfitBreakdown, setTodayProfitBreakdown] = useState(
     buildTodayProfitBreakdown()
   );
+  const [recentWebhookLogs, setRecentWebhookLogs] = useState([]);
   const [weeklyProfitSummary, setWeeklyProfitSummary] = useState({
     totalInPeriod: 0,
     totalGainInPeriod: 0,
@@ -662,6 +663,7 @@ const AdminDashboard = () => {
           '/api/admin/wallet-funding-events/overview?days=7',
           requestConfig
         ),
+        axios.get('/api/admin/wallet-funding-events/recent?limit=8', requestConfig),
       ]);
 
       const getRes = (index) =>
@@ -673,6 +675,7 @@ const AdminDashboard = () => {
       const todayProfitRes = getRes(3);
       const walletFundingTodayOverviewRes = getRes(4);
       const walletFundingOverviewRes = getRes(5);
+      const walletFundingRecentRes = getRes(6);
 
       if (statsRes?.data?.success) {
         const data = statsRes.data.data || {};
@@ -683,8 +686,19 @@ const AdminDashboard = () => {
           totalTransactions: Number(data.totalTransactions) || 0,
           totalTransactionsAll:
             Number(data.totalTransactionsAll ?? data.totalTransactions) || 0,
+          totalGain: toMoneyNumber(data.breakdown?.totalGain ?? data.totalGain, 0),
+          totalCommission: toMoneyNumber(
+            data.breakdown?.totalCommission ?? data.totalCommission,
+            0
+          ),
           dbStorage: data.dbStorage || buildDefaultDbStorage(),
         });
+      }
+
+      if (walletFundingRecentRes?.data) {
+        setRecentWebhookLogs(Array.isArray(walletFundingRecentRes.data.data)
+          ? walletFundingRecentRes.data.data
+          : []);
       }
 
       if (balanceRes?.data) {
@@ -1181,6 +1195,17 @@ const AdminDashboard = () => {
       const grossAmount = toMoneyNumber(payload.grossAmount, 0);
       const feeAmount = toMoneyNumber(payload.feeAmount, 0);
       const netAmount = toMoneyNumber(payload.netAmount, 0);
+      setRecentWebhookLogs((previous) => [
+        {
+          ...payload,
+          id: payload.id || payload.reference || payload.transactionId || `${Date.now()}`,
+          grossAmount,
+          feeAmount,
+          netAmount,
+          processedAt: payload.processedAt || payload.timestamp || new Date().toISOString(),
+        },
+        ...previous,
+      ].slice(0, 8));
       const isTodayFundingEvent = isSameLagosDay(payload.timestamp || Date.now());
       const shouldCountTransaction = Boolean(payload.transactionId);
 
@@ -1288,249 +1313,177 @@ const AdminDashboard = () => {
 
   return (
     <div className="content admin-dashboard-page">
-      {error && (
-        <Alert color="danger" className="mb-4">
-          {error}
+      <header className="admin-command-bar">
+        <div className="admin-command-heading">
+          <div>
+            <span className="admin-command-eyebrow">Kuku Data • Admin</span>
+            <h1>Admin Operations</h1>
+          </div>
+          <div className="admin-socket-wrap">
+            <button
+              type="button"
+              className={'admin-socket-pill ' + (socketStatus.adminRoomJoined ? 'is-live' : socketStatus.connected ? 'is-connected' : 'is-offline')}
+              aria-expanded={socketDetailsOpen}
+              aria-haspopup="dialog"
+              onClick={() => setSocketDetailsOpen((open) => !open)}
+            >
+              <span className="admin-socket-dot" />
+              {socketStatus.adminRoomJoined
+                ? 'Live'
+                : socketStatus.connected
+                  ? 'Connected'
+                  : socketStatus.state === 'connecting'
+                    ? 'Connecting'
+                    : 'Offline'}
+              <span className="admin-socket-chevron">{socketDetailsOpen ? '⌃' : '⌄'}</span>
+            </button>
+            {socketDetailsOpen ? (
+              <div className="admin-socket-popover" role="dialog" aria-label="Realtime connection details">
+                <div className="admin-popover-title">Realtime connection</div>
+                <div><span>Socket ID</span><strong className="text-break">{socketStatus.socketId || 'Not connected'}</strong></div>
+                <div><span>Last event</span><strong className="text-break">{socketStatus.lastEvent || 'Waiting for first event'}</strong></div>
+                <div><span>Updated</span><strong>{socketStatus.lastEventAt ? formatDateTime(socketStatus.lastEventAt) : '—'}</strong></div>
+                {socketStatus.error ? <p className="admin-socket-error">{socketStatus.error}</p> : null}
+                <Button
+                  color="primary"
+                  size="sm"
+                  onClick={() => {
+                    const started = Boolean(getUser()?.token && socket);
+                    if (started && !socket.connected) socket.connect();
+                    if (started && socket.connected) {
+                      socket.emit('join-admin-room', 'admin-dashboard');
+                    }
+                    setSocketStatus((prev) => ({
+                      ...prev,
+                      state: started ? 'connecting' : 'missing-token',
+                      error: started ? '' : 'No auth token available for socket connection',
+                    }));
+                  }}
+                >
+                  Reconnect
+                </Button>
+              </div>
+            ) : null}
+          </div>
+        </div>
+        <div className="admin-command-actions">
+          <Button color="primary" onClick={() => setFundWalletModalOpen(true)}>
+            Fund Wallet
+          </Button>
+          <Button color="secondary" outline onClick={() => loadDashboard(true)}>
+            Refresh
+          </Button>
           <Button
-            color="link"
-            className="float-end"
-            onClick={() => loadDashboard(false)}
+            color="secondary"
+            outline
+            onClick={() => {
+              if (typeof window !== 'undefined') {
+                window.dispatchEvent(new Event('admin:notification-sound-test'));
+              }
+              toast.success('Notification sound test triggered');
+            }}
           >
+            Sound Test
+          </Button>
+        </div>
+      </header>
+
+      {Number.isFinite(Number(aidaPayBalance)) && lowBalanceWarning ? (
+        <Alert className="admin-low-balance" color="danger">
+          <div>
+            <strong>Low provider balance</strong>
+            <span>Aidapay balance is {formatNGN(aidaPayBalance)}.</span>
+          </div>
+          <Button color="danger" size="sm" onClick={() => setFundWalletModalOpen(true)}>
+            Fund Now
+          </Button>
+        </Alert>
+      ) : null}
+
+      {error ? (
+        <Alert color="danger" className="admin-dashboard-error">
+          {error}
+          <Button color="link" className="float-end" onClick={() => loadDashboard(false)}>
             Retry
           </Button>
         </Alert>
-      )}
+      ) : null}
 
-      {Number.isFinite(Number(aidaPayBalance)) && lowBalanceWarning && (
-        <Alert
-          color="danger"
-          className="mb-4 d-flex justify-content-between align-items-center"
-        >
-          <div>
-            <strong>Urgent warning:</strong> AidaPay wallet balance is low -{' '}
-            {formatNGN(aidaPayBalance)}
-          </div>
-          <Button
-            color="secondary"
-            size="sm"
-            onClick={() => setFundWalletModalOpen(true)}
-          >
-            Fund Wallet Now
-          </Button>
-        </Alert>
-      )}
-
-      <section className="admin-dashboard-hero">
-        <div className="admin-dashboard-hero-copy">
-          <div className="admin-dashboard-hero-kicker">Admin command center</div>
-          <h1 className="admin-dashboard-hero-title">
-            A cleaner cockpit for wallets, transactions, and provider health.
-          </h1>
-          <p className="admin-dashboard-hero-subtitle">
-            Realtime socket activity, funding status, profit trends, and recent
-            transactions are grouped into one polished command view.
-          </p>
-
-          <div className="admin-dashboard-hero-actions">
-            <Button color="primary" onClick={() => setFundWalletModalOpen(true)}>
-              Fund Wallet Now
-            </Button>
-            <Button
-              color="secondary"
-              outline
-              onClick={() => {
-                const started = Boolean(getUser()?.token && socket);
-                if (started && !socket.connected) socket.connect();
-                setSocketStatus((prev) => ({
-                  ...prev,
-                  state: started ? 'connecting' : 'missing-token',
-                  error: started
-                    ? ''
-                    : 'No auth token available for socket connection',
-                }));
-              }}
-            >
-              Reconnect Realtime
-            </Button>
-            <Button
-              color="info"
-              outline
-              onClick={() => {
-                if (typeof window !== 'undefined') {
-                  window.dispatchEvent(
-                    new Event('admin:notification-sound-test')
-                  );
-                }
-                toast.success('Notification sound test triggered');
-              }}
-            >
-              Test Notification Sound
-            </Button>
-          </div>
-        </div>
-
-        <div className="admin-dashboard-hero-panel">
-          <div className="admin-dashboard-hero-status">
-            <div className="admin-dashboard-hero-status-label">Realtime status</div>
-            <Badge
-              color={
-                socketStatus.adminRoomJoined
-                  ? 'success'
-                  : socketStatus.connected
-                  ? 'warning'
-                  : 'secondary'
-              }
-              pill
-              className="px-3 py-2"
-            >
-              {socketStatus.state}
-            </Badge>
-            <div className="admin-dashboard-hero-status-copy text-muted small mt-3">
-              {socketStatus.socketId ? (
-                <div className="text-break">
-                  Socket ID: {socketStatus.socketId}
-                </div>
-              ) : null}
-              {socketStatus.lastEvent ? (
-                <div className="text-break">
-                  Last event: {socketStatus.lastEvent}
-                </div>
-              ) : null}
-              {socketStatus.lastEventAt ? (
-                <div>Updated: {formatDateTime(socketStatus.lastEventAt)}</div>
-              ) : null}
-              {socketStatus.error ? <div>{socketStatus.error}</div> : null}
-            </div>
-          </div>
-
-          <div className="admin-dashboard-hero-metrics">
-            <div className="admin-dashboard-hero-metric">
-              <span>Today Profit</span>
-              <strong>{formatNGN(stats.todayProfit)}</strong>
-            </div>
-            <div className="admin-dashboard-hero-metric">
-              <span>Total Users</span>
-              <strong>{stats.totalUsers.toLocaleString() || '-'}</strong>
-            </div>
-            <div className="admin-dashboard-hero-metric">
-              <span>Aidapay</span>
-              <strong>{formatProviderBalance(aidaPayBalance)}</strong>
-            </div>
-            <div className="admin-dashboard-hero-metric">
-              <span>Directortech</span>
-              <strong>{formatProviderBalance(directortechBalance)}</strong>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      <div className="admin-dashboard-sections">
-        <Row className="mb-4">
-        <Col lg="3" md="6" className="mb-4">
-          <Card className="shadow-sm border-0 h-100">
-            <CardBody className="text-center">
-              <h6 className="text-muted mb-1">Provider Wallets</h6>
-              <h3 className="fw-bold text-primary">
-                {formatProviderBalance(paystackBalance)}
-              </h3>
-              <small>{paystackBalanceError || 'Paystack balance'}</small>
-              <div className="mt-2 text-muted small">
-                Aidapay available: {formatProviderBalance(aidaPayBalance)}
+      <main className="admin-dashboard-sections">
+        <section className="admin-kpi-grid" aria-label="Operations summary">
+          <Card className="admin-kpi-card">
+            <CardBody>
+              <div className="admin-kpi-label">Provider Wallets</div>
+              <div className="admin-kpi-value">{formatProviderBalance(paystackBalance)}</div>
+              <div className="admin-kpi-caption">Paystack primary balance</div>
+              <div className="admin-kpi-subline">
+                <span>Aidapay</span><strong>{formatProviderBalance(aidaPayBalance)}</strong>
               </div>
-              {aidaPayBalanceError ? (
-                <div className="mt-1 text-warning small">
-                  {aidaPayBalanceError}
-                </div>
-              ) : null}
-              <div className="mt-2 text-muted small">
-                Directortech available:{' '}
-                {formatProviderBalance(directortechBalance)}
-              </div>
-              {directortechBalanceError ? (
-                <div className="mt-1 text-warning small">
-                  {directortechBalanceError}
-                </div>
-              ) : null}
-              <div className="mt-3">
-                <Button
-                  color="secondary"
-                  size="sm"
-                  onClick={() => setFundWalletModalOpen(true)}
-                >
-                  Fund Wallet
-                </Button>
+              <div className="admin-kpi-subline">
+                <span>Directortech</span><strong>{formatProviderBalance(directortechBalance)}</strong>
               </div>
             </CardBody>
           </Card>
-        </Col>
-        <Col lg="3" md="6" className="mb-4">
-          <Card className="shadow-sm border-0 h-100">
-            <CardBody className="text-center">
-              <h6 className="text-muted mb-1">Total Profit</h6>
-              <h3 className="fw-bold text-success">
-                {formatNGN(stats.totalProfit)}
-              </h3>
-              <small>All time</small>
+          <Card className="admin-kpi-card">
+            <CardBody>
+              <div className="admin-kpi-label">Total Profit</div>
+              <div className="admin-kpi-value">{formatNGN(stats.totalProfit)}</div>
+              <div className="admin-kpi-caption">All time</div>
+              <div className="admin-kpi-subline">
+                <span>Gain</span><strong>{formatNGN(stats.totalGain)}</strong>
+              </div>
+              <div className="admin-kpi-subline">
+                <span>Commission</span><strong>{formatNGN(stats.totalCommission)}</strong>
+              </div>
             </CardBody>
           </Card>
-        </Col>
-        <Col lg="3" md="6" className="mb-4">
-          <Card className="shadow-sm border-0 h-100">
-            <CardBody className="text-center">
-              <h6 className="text-muted mb-1">Today's Profit</h6>
-              <h3 className="fw-bold text-info">
-                {formatNGN(stats.todayProfit)}
-              </h3>
-              <small>Current day</small>
+          <Card className="admin-kpi-card">
+            <CardBody>
+              <div className="admin-kpi-label">Today&apos;s Profit</div>
+              <div className="admin-kpi-value">{formatNGN(stats.todayProfit)}</div>
+              <div className={'admin-kpi-delta ' + (stats.todayProfit - weeklyProfitSummary.totalInPeriod / 7 >= 0 ? 'is-positive' : 'is-negative')}>
+                {stats.todayProfit - weeklyProfitSummary.totalInPeriod / 7 >= 0 ? '↑' : '↓'}{' '}
+                {formatNGN(Math.abs(stats.todayProfit - weeklyProfitSummary.totalInPeriod / 7))} vs 7-day daily average
+              </div>
+              <div className="admin-kpi-caption">Lagos calendar day</div>
             </CardBody>
           </Card>
-        </Col>
-        <Col lg="3" md="6" className="mb-4">
-          <Card className="shadow-sm border-0 h-100">
-            <CardBody className="text-center">
-              <h6 className="text-muted mb-1">Total Users</h6>
-              <h3 className="fw-bold">
-                {stats.totalUsers.toLocaleString() || '-'}
-              </h3>
-              <small>Registered</small>
+          <Card className="admin-kpi-card">
+            <CardBody>
+              <div className="admin-kpi-label">Total Users</div>
+              <div className="admin-kpi-value">{Number(stats.totalUsers || 0).toLocaleString()}</div>
+              <div className="admin-kpi-caption">Registered accounts</div>
+              <div className="admin-kpi-subline">
+                <span>Successful transactions</span><strong>{Number(stats.totalTransactions || 0).toLocaleString()}</strong>
+              </div>
+              <div className="admin-kpi-subline">
+                <span>All transactions</span><strong>{Number(stats.totalTransactionsAll || 0).toLocaleString()}</strong>
+              </div>
             </CardBody>
           </Card>
-        </Col>
-      </Row>
+        </section>
 
-      <Row className="mb-4">
-        <Col xs="12">
-          <Card className="shadow-sm border-0">
+        <section className="admin-analytics-grid" aria-label="Analytics">
+          <Card className="admin-dashboard-card admin-profit-card">
             <CardBody>
               <Tabs
                 className="kuku-tabs"
-                aria-label="Admin dashboard profit periods"
+                aria-label="Profit overview periods"
                 selectedKey={profitPeriodTab}
-                onSelectionChange={(key) =>
-                  setProfitPeriodTab(String(key || 'today'))
-                }
+                onSelectionChange={(key) => setProfitPeriodTab(String(key || 'today'))}
               >
-                <div className="d-flex flex-wrap justify-content-between align-items-start gap-3">
+                <div className="admin-panel-heading">
                   <div>
-                    <CardTitle tag="h5" className="mb-2">
-                      Profit Overview
-                    </CardTitle>
-                    <div className="text-muted">
-                      Switch between today&apos;s numbers and the last 7 days.
-                    </div>
+                    <CardTitle tag="h2">Profit Overview</CardTitle>
+                    <p>Daily profit and operating breakdown</p>
                   </div>
                   <TabList className="kuku-tab-list">
-                    <Tab className="kuku-tab" id="today">
-                      Today&apos;s
-                    </Tab>
-                    <Tab className="kuku-tab" id="last7">
-                      Last 7 Days
-                    </Tab>
+                    <Tab className="kuku-tab" id="today">Today&apos;s</Tab>
+                    <Tab className="kuku-tab" id="last7">Last 7 Days</Tab>
                   </TabList>
                 </div>
-
                 <TabPanel className="kuku-tab-panel" id="today">
-                  <div style={{ height: '340px', position: 'relative' }}>
+                  <div className="admin-chart-wrap">
                     <Bar
                       data={todayProfitData}
                       options={{
@@ -1538,44 +1491,26 @@ const AdminDashboard = () => {
                         maintainAspectRatio: false,
                         plugins: { legend: { display: false } },
                         scales: {
-                          x: {
-                            grid: { display: false },
-                          },
+                          x: { grid: { display: false } },
                           y: {
                             beginAtZero: true,
-                            ticks: {
-                              callback: (v) =>
-                                `NGN ${Number(v).toLocaleString()}`,
-                            },
+                            grid: { color: 'rgba(148, 163, 184, 0.18)' },
+                            ticks: { callback: (value) => formatNGN(value) },
                           },
                         },
                       }}
                     />
                   </div>
-                  <div
-                    className="mt-4 d-flex flex-wrap"
-                    style={{ columnGap: '0.75rem', rowGap: '0.75rem' }}
-                  >
-                    <Badge color="success" pill className="px-3 py-2">
-                      Profit: {formatNGN(todayProfitBreakdown.profit)}
-                    </Badge>
-                    <Badge color="primary" pill className="px-3 py-2">
-                      Gain: {formatNGN(todayProfitBreakdown.gain)}
-                    </Badge>
-                    <Badge color="warning" pill className="px-3 py-2 text-dark">
-                      Fee: {formatNGN(todayProfitBreakdown.fee)}
-                    </Badge>
-                    <Badge color="info" pill className="px-3 py-2">
-                      Extra: {formatNGN(todayProfitBreakdown.extra)}
-                    </Badge>
-                    <Badge color="secondary" pill className="px-3 py-2">
-                      Commission: {formatNGN(todayProfitBreakdown.commission)}
-                    </Badge>
+                  <div className="admin-summary-pills">
+                    <span>Profit <strong>{formatNGN(todayProfitBreakdown.profit)}</strong></span>
+                    <span>Gain <strong>{formatNGN(todayProfitBreakdown.gain)}</strong></span>
+                    <span>Fee <strong>{formatNGN(todayProfitBreakdown.fee)}</strong></span>
+                    <span>Extra <strong>{formatNGN(todayProfitBreakdown.extra)}</strong></span>
+                    <span>Commission <strong>{formatNGN(todayProfitBreakdown.commission)}</strong></span>
                   </div>
                 </TabPanel>
-
                 <TabPanel className="kuku-tab-panel" id="last7">
-                  <div style={{ height: '340px', position: 'relative' }}>
+                  <div className="admin-chart-wrap">
                     <Bar
                       data={weeklyProfitData}
                       options={{
@@ -1583,399 +1518,142 @@ const AdminDashboard = () => {
                         maintainAspectRatio: false,
                         plugins: { legend: { display: false } },
                         scales: {
+                          x: { grid: { display: false } },
                           y: {
                             beginAtZero: true,
-                            ticks: {
-                              callback: (v) =>
-                                `NGN ${Number(v).toLocaleString()}`,
-                            },
+                            grid: { color: 'rgba(148, 163, 184, 0.18)' },
+                            ticks: { callback: (value) => formatNGN(value) },
                           },
                         },
                       }}
                     />
                   </div>
-                  <div
-                    className="mt-4 d-flex flex-wrap"
-                    style={{ columnGap: '0.75rem', rowGap: '0.75rem' }}
-                  >
-                    <Badge color="success" pill className="px-3 py-2">
-                      Period Profit: {formatNGN(weeklyProfitSummary.totalInPeriod)}
-                    </Badge>
-                    <Badge color="primary" pill className="px-3 py-2">
-                      Gain: {formatNGN(weeklyProfitSummary.totalGainInPeriod)}
-                    </Badge>
-                    <Badge color="warning" pill className="px-3 py-2 text-dark">
-                      Fee: {formatNGN(weeklyProfitSummary.totalFeeInPeriod)}
-                    </Badge>
-                    <Badge color="info" pill className="px-3 py-2">
-                      Extra: {formatNGN(weeklyProfitSummary.totalExtraInPeriod)}
-                    </Badge>
-                    <Badge color="secondary" pill className="px-3 py-2">
-                      Commission:{' '}
-                      {formatNGN(weeklyProfitSummary.totalCommissionInPeriod)}
-                    </Badge>
+                  <div className="admin-summary-pills">
+                    <span>Profit <strong>{formatNGN(weeklyProfitSummary.totalInPeriod)}</strong></span>
+                    <span>Gain <strong>{formatNGN(weeklyProfitSummary.totalGainInPeriod)}</strong></span>
+                    <span>Fee <strong>{formatNGN(weeklyProfitSummary.totalFeeInPeriod)}</strong></span>
+                    <span>Extra <strong>{formatNGN(weeklyProfitSummary.totalExtraInPeriod)}</strong></span>
+                    <span>Commission <strong>{formatNGN(weeklyProfitSummary.totalCommissionInPeriod)}</strong></span>
                   </div>
                 </TabPanel>
               </Tabs>
             </CardBody>
           </Card>
-        </Col>
-      </Row>
 
-      <Row className="mb-4">
-        <Col xs="12">
-          <Card className="shadow-sm border-0">
-            <CardBody>
-              <div className="d-flex flex-wrap justify-content-between align-items-start gap-3 mb-4">
-                <div>
-                  <CardTitle tag="h5" className="mb-2">
-                    Atlas Storage Reference
-                  </CardTitle>
-                  <div className="text-muted">
-                    Rough planning guide based on the current Kuku schema.
-                    Transactions and notifications will usually fill storage
-                    before users do.
-                  </div>
-                </div>
-                <div className="d-flex flex-wrap gap-2">
-                  <Badge color="secondary" pill className="px-3 py-2">
-                    Atlas M0: {atlasFreeTierMb} MB
-                  </Badge>
-                  <Badge
-                    color={atlasUsageTone.color}
-                    pill
-                    className="px-3 py-2"
-                  >
-                    {atlasUsageTone.label}:{' '}
-                    {estimatedAtlasUsagePercent.toFixed(1)}%
-                  </Badge>
-                </div>
-              </div>
-
-              <Row>
-                <Col lg="5" className="mb-4 mb-lg-0">
-                  <div className="text-muted small mb-2">
-                    Current rough footprint
-                  </div>
-                  <div className="fw-bold fs-3 mb-2">
-                    {formatStorage(estimatedAtlasUsageMb)}
-                  </div>
-                  <div className="text-muted small mb-3">
-                    Based on{' '}
-                    {Number(stats.dbStorage?.totalRecords || 0).toLocaleString()}{' '}
-                    total records across {schemaUsageRows.length} schemas.
-                  </div>
-                  <div className="text-muted small">
-                    Successful transactions: {stats.totalTransactions.toLocaleString()}
-                    {' '}| All transactions: {stats.totalTransactionsAll.toLocaleString()}
-                  </div>
-                  <div className="text-muted small mt-2">
-                    Heuristic estimate using all schema collections.
-                  </div>
-                  <div
-                    className="mt-3 d-flex flex-wrap"
-                    style={{ columnGap: '0.5rem', rowGap: '0.5rem' }}
-                  >
-                    {schemaUsageRows.map((schemaItem) => (
-                      <Badge
-                        key={schemaItem.label}
-                        color="light"
-                        className="border text-dark"
-                      >
-                        {schemaItem.label}: {Number(schemaItem.count || 0).toLocaleString()}
-                      </Badge>
-                    ))}
-                  </div>
-                </Col>
-
-                <Col lg="7">
-                  <div className="text-muted small mb-2">
-                    1,000-user reference
-                  </div>
-                  <div className="row g-3">
-                    <div className="col-md-4">
-                      <div className="border rounded p-3 h-100">
-                        <div className="text-muted small mb-1">
-                          User profiles
-                        </div>
-                        <div className="fw-bold">5-10 MB</div>
-                        <div className="text-muted small">1,000 users only</div>
-                      </div>
-                    </div>
-                    <div className="col-md-4">
-                      <div className="border rounded p-3 h-100">
-                        <div className="text-muted small mb-1">
-                          50,000 purchases
-                        </div>
-                        <div className="fw-bold">160-310 MB</div>
-                        <div className="text-muted small">
-                          Usually still okay
-                        </div>
-                      </div>
-                    </div>
-                    <div className="col-md-4">
-                      <div className="border rounded p-3 h-100">
-                        <div className="text-muted small mb-1">
-                          100,000 purchases
-                        </div>
-                        <div className="fw-bold">320-610 MB</div>
-                        <div className="text-muted small">
-                          Likely near or beyond M0
-                        </div>
-                      </div>
-                    </div>
-                  </div>
-                </Col>
-              </Row>
-            </CardBody>
-          </Card>
-        </Col>
-      </Row>
-
-      <Row className="mb-4">
-        <Col lg="3" md="6" className="mb-4">
-          <Card className="shadow-sm border-0 h-100">
-            <CardBody className="text-center">
-              <h6 className="text-muted mb-1">Wallet Funding Gross</h6>
-              <h3 className="fw-bold text-primary">
-                {formatNGN(walletFundingEventTotals.totalGross)}
-              </h3>
-              <small>{walletFundingEventTotals.totalCount || 0} processed</small>
-            </CardBody>
-          </Card>
-        </Col>
-        <Col lg="3" md="6" className="mb-4">
-          <Card className="shadow-sm border-0 h-100">
-            <CardBody className="text-center">
-              <h6 className="text-muted mb-1">Wallet Funding Fees</h6>
-              <h3 className="fw-bold text-warning">
-                {formatNGN(walletFundingEventTotals.totalFees)}
-              </h3>
-              <small>All time deductions</small>
-            </CardBody>
-          </Card>
-        </Col>
-        <Col lg="3" md="6" className="mb-4">
-          <Card className="shadow-sm border-0 h-100">
-            <CardBody className="text-center">
-              <h6 className="text-muted mb-1">Wallet Funding Net</h6>
-              <h3 className="fw-bold text-success">
-                {formatNGN(walletFundingEventTotals.totalNet)}
-              </h3>
-              <small>All time settlements</small>
-            </CardBody>
-          </Card>
-        </Col>
-        <Col lg="3" md="6" className="mb-4">
-          <Card className="shadow-sm border-0 h-100">
-            <CardBody className="text-center">
-              <h6 className="text-muted mb-1">Today's Funding Events</h6>
-              <h3 className="fw-bold text-dark">
-                {walletFundingEventTotals.todayCount || 0}
-              </h3>
-              <small>{formatNGN(walletFundingEventTotals.todayGross)} gross today</small>
-            </CardBody>
-          </Card>
-        </Col>
-      </Row>
-
-      <Row className="mb-5">
-        <Col xs="12" lg="8" className="mb-4">
-          <Card className="shadow-sm border-0 h-100">
+          <Card className="admin-dashboard-card admin-funding-card">
             <CardBody>
               <Tabs
                 className="kuku-tabs"
                 aria-label="Wallet funding settlement periods"
                 selectedKey={walletFundingPeriodTab}
-                onSelectionChange={(key) =>
-                  setWalletFundingPeriodTab(String(key || 'today'))
-                }
+                onSelectionChange={(key) => setWalletFundingPeriodTab(String(key || 'today'))}
               >
-                <div className="d-flex flex-wrap justify-content-between align-items-start gap-3">
+                <div className="admin-panel-heading">
                   <div>
-                    <CardTitle tag="h5" className="mb-2">
-                      Wallet Funding Settlement Trend
-                    </CardTitle>
-                    <div className="text-muted">
-                      Switch between today&apos;s settlements and the last 7 days.
-                    </div>
+                    <CardTitle tag="h2">Wallet Funding Settlement</CardTitle>
+                    <p>Provider funding events • {Number(walletFundingEventTotals.totalCount || 0).toLocaleString()} all time</p>
                   </div>
                   <TabList className="kuku-tab-list">
-                    <Tab className="kuku-tab" id="today">
-                      Today&apos;s
-                    </Tab>
-                    <Tab className="kuku-tab" id="last7">
-                      Last 7 Days
-                    </Tab>
+                    <Tab className="kuku-tab" id="today">Today&apos;s</Tab>
+                    <Tab className="kuku-tab" id="last7">Last 7 Days</Tab>
                   </TabList>
                 </div>
-
-                <TabPanel className="kuku-tab-panel" id="today">
-                  <div style={{ height: '360px', position: 'relative' }}>
-                    <Line
-                      data={walletFundingTodayChartData}
-                      options={{
-                        responsive: true,
-                        maintainAspectRatio: false,
-                        interaction: {
-                          mode: 'index',
-                          intersect: false,
-                        },
-                        plugins: { legend: { display: true, position: 'top' } },
-                        scales: {
-                          x: {
-                            grid: { display: false },
+                {[
+                  {
+                    id: 'today',
+                    summary: walletFundingTodaySummary,
+                    data: walletFundingTodayChartData,
+                    label: 'Today',
+                  },
+                  {
+                    id: 'last7',
+                    summary: walletFundingWeeklySummary,
+                    data: walletFundingEventChartData,
+                    label: '7 days',
+                  },
+                ].map((period) => (
+                  <TabPanel key={period.id} className="kuku-tab-panel" id={period.id}>
+                    <div className="admin-funding-snapshot">
+                      <div><span>Gross</span><strong>{formatNGN(period.summary.gross)}</strong></div>
+                      <div><span>Fees</span><strong>{formatNGN(period.summary.fees)}</strong></div>
+                      <div><span>Net</span><strong>{formatNGN(period.summary.net)}</strong></div>
+                      <div><span>Count</span><strong>{Number(period.summary.count || 0).toLocaleString()}</strong></div>
+                    </div>
+                    <div className="admin-chart-wrap admin-funding-chart-wrap">
+                      <Line
+                        data={period.data}
+                        options={{
+                          responsive: true,
+                          maintainAspectRatio: false,
+                          interaction: { mode: 'index', intersect: false },
+                          plugins: {
+                            legend: { display: true, position: 'bottom', labels: { boxWidth: 8, usePointStyle: true } },
                           },
-                          y: {
-                            beginAtZero: true,
-                            ticks: {
-                              callback: (v) =>
-                                `NGN ${Number(v).toLocaleString()}`,
+                          scales: {
+                            x: { grid: { display: false } },
+                            y: {
+                              beginAtZero: true,
+                              grid: { color: 'rgba(148, 163, 184, 0.18)' },
+                              ticks: { callback: (value) => formatNGN(value) },
                             },
                           },
-                        },
-                      }}
-                    />
-                  </div>
-                  <div
-                    className="mt-4 d-flex flex-wrap"
-                    style={{ columnGap: '0.75rem', rowGap: '0.75rem' }}
-                  >
-                    <Badge color="primary" pill className="px-3 py-2">
-                      Today Gross: {formatNGN(walletFundingTodaySummary.gross)}
-                    </Badge>
-                    <Badge color="warning" pill className="px-3 py-2 text-dark">
-                      Today Fee: {formatNGN(walletFundingTodaySummary.fees)}
-                    </Badge>
-                    <Badge color="success" pill className="px-3 py-2">
-                      Today Net: {formatNGN(walletFundingTodaySummary.net)}
-                    </Badge>
-                  </div>
-                </TabPanel>
-
-                <TabPanel className="kuku-tab-panel" id="last7">
-                  <div style={{ height: '360px', position: 'relative' }}>
-                    <Line
-                      data={walletFundingEventChartData}
-                      options={{
-                        responsive: true,
-                        maintainAspectRatio: false,
-                        interaction: {
-                          mode: 'index',
-                          intersect: false,
-                        },
-                        plugins: { legend: { display: true, position: 'top' } },
-                        scales: {
-                          x: {
-                            grid: { display: false },
-                          },
-                          y: {
-                            beginAtZero: true,
-                            ticks: {
-                              callback: (v) =>
-                                `NGN ${Number(v).toLocaleString()}`,
-                            },
-                          },
-                        },
-                      }}
-                    />
-                  </div>
-                  <div
-                    className="mt-4 d-flex flex-wrap"
-                    style={{ columnGap: '0.75rem', rowGap: '0.75rem' }}
-                  >
-                    <Badge color="primary" pill className="px-3 py-2">
-                      7 Day Gross: {formatNGN(walletFundingWeeklySummary.gross)}
-                    </Badge>
-                    <Badge color="warning" pill className="px-3 py-2 text-dark">
-                      7 Day Fee: {formatNGN(walletFundingWeeklySummary.fees)}
-                    </Badge>
-                    <Badge color="success" pill className="px-3 py-2">
-                      7 Day Net: {formatNGN(walletFundingWeeklySummary.net)}
-                    </Badge>
-                  </div>
-                </TabPanel>
+                        }}
+                      />
+                    </div>
+                  </TabPanel>
+                ))}
               </Tabs>
             </CardBody>
           </Card>
-        </Col>
-        <Col xs="12" lg="4" className="mb-4">
-          <Card className="shadow-sm border-0 h-100">
-            <CardBody>
-              <CardTitle tag="h5" className="mb-2">
-                Wallet Funding Snapshot
-              </CardTitle>
-              <div className="text-muted small mb-4">
-                {walletFundingPeriodTab === 'today'
-                  ? "Today's settlement view"
-                  : 'Last 7 days settlement view'}
-              </div>
-              <div className="mb-4">
-                <div className="text-muted small">
-                  {walletFundingPeriodTab === 'today'
-                    ? 'Today Gross'
-                    : '7 Day Gross'}
-                </div>
-                <div className="fw-bold fs-4">
-                  {formatNGN(
-                    walletFundingPeriodTab === 'today'
-                      ? walletFundingTodaySummary.gross
-                      : walletFundingWeeklySummary.gross
-                  )}
-                </div>
-              </div>
-              <div className="mb-4">
-                <div className="text-muted small">
-                  {walletFundingPeriodTab === 'today'
-                    ? 'Today Fees'
-                    : '7 Day Fees'}
-                </div>
-                <div className="fw-bold fs-4 text-warning">
-                  {formatNGN(
-                    walletFundingPeriodTab === 'today'
-                      ? walletFundingTodaySummary.fees
-                      : walletFundingWeeklySummary.fees
-                  )}
-                </div>
-              </div>
-              <div className="mb-4">
-                <div className="text-muted small">
-                  {walletFundingPeriodTab === 'today'
-                    ? 'Today Net'
-                    : '7 Day Net'}
-                </div>
-                <div className="fw-bold fs-4 text-success">
-                  {formatNGN(
-                    walletFundingPeriodTab === 'today'
-                      ? walletFundingTodaySummary.net
-                      : walletFundingWeeklySummary.net
-                  )}
-                </div>
+        </section>
+
+        <section className="admin-activity-section" aria-label="Operations and activity">
+          <RecentTransactionsSection webhookLogs={recentWebhookLogs} />
+        </section>
+
+        <details className="admin-storage-panel">
+          <summary>
+            <div>
+              <strong>Atlas Storage Reference</strong>
+              <span>{formatStorage(estimatedAtlasUsageMb)} estimated of {atlasFreeTierMb} MB M0 • {schemaUsageRows.length} schemas</span>
+            </div>
+            <span className="admin-storage-toggle" aria-hidden="true">⌄</span>
+          </summary>
+          <div className="admin-storage-content">
+            <div className="admin-storage-overview">
+              <div>
+                <span>Estimated footprint</span>
+                <strong>{formatStorage(estimatedAtlasUsageMb)}</strong>
               </div>
               <div>
-                <div className="text-muted small">
-                  {walletFundingPeriodTab === 'today'
-                    ? 'Processed Count'
-                    : '7 Day Count'}
-                </div>
-                <div className="fw-bold fs-4">
-                  {walletFundingPeriodTab === 'today'
-                    ? walletFundingTodaySummary.count || 0
-                    : walletFundingWeeklySummary.count || 0}
-                </div>
+                <span>Usage</span>
+                <strong>{estimatedAtlasUsagePercent.toFixed(1)}% • {atlasUsageTone.label}</strong>
               </div>
-            </CardBody>
-          </Card>
-        </Col>
-      </Row>
-
-      <Row className="mb-4">
-        <Col xs="12">
-          <RecentTransactionsSection />
-        </Col>
-      </Row>
-      </div>
-
+              <div>
+                <span>Records</span>
+                <strong>{Number(stats.dbStorage?.totalRecords || 0).toLocaleString()}</strong>
+              </div>
+              <div>
+                <span>Transactions</span>
+                <strong>{Number(stats.totalTransactions || 0).toLocaleString()} successful / {Number(stats.totalTransactionsAll || 0).toLocaleString()} all</strong>
+              </div>
+            </div>
+            <div className="admin-schema-grid">
+              {schemaUsageRows.length ? schemaUsageRows.map((schemaItem) => (
+                <div className="admin-schema-chip" key={schemaItem.label}>
+                  <span>{schemaItem.label}</span>
+                  <strong>{Number(schemaItem.count || 0).toLocaleString()}</strong>
+                </div>
+              )) : <span className="text-muted">Schema counts are not available.</span>}
+            </div>
+            <div className="admin-storage-tiers">
+              <div><span>1,000 users</span><strong>5–10 MB</strong><small>Profiles only</small></div>
+              <div><span>50,000 purchases</span><strong>160–310 MB</strong><small>Usually within M0</small></div>
+              <div><span>100,000 purchases</span><strong>320–610 MB</strong><small>Near or beyond M0</small></div>
+            </div>
+          </div>
+        </details>
+      </main>
       <Modal
         isOpen={fundWalletModalOpen}
         toggle={() => setFundWalletModalOpen(false)}

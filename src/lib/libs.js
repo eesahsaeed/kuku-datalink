@@ -70,6 +70,7 @@ export async function getAidapayDataPlans(providerCode) {
     const config = {
       method: 'get',
       maxBodyLength: Infinity,
+      timeout: 20000,
       url: `https://aidapay.ng/api/v1/packages/${providerCode}`,
       headers: { 
         'Accept': 'application/json', 
@@ -118,6 +119,7 @@ export async function fetchAidapayDataPlans(){
     const providersConfig = {
       method: 'get',
       maxBodyLength: Infinity,
+      timeout: 20000,
       url: 'https://aidapay.ng/api/v1/service/data-bundle-sme',
       headers: { 
         'Accept': 'application/json', 
@@ -128,21 +130,26 @@ export async function fetchAidapayDataPlans(){
     const providers = await axios(providersConfig);
     const providerRecords = extractArrayPayload(providers?.data);
 
-    let plans = [];
+    const providerPlanGroups = await Promise.all(
+      providerRecords.map(async (provider) => {
+        const providerCode =
+          provider?.provider_code || provider?.code || provider?.provider;
 
-    for (const provider of providerRecords) {
-      const providerCode =
-        provider?.provider_code || provider?.code || provider?.provider;
+        if (!providerCode) return [];
 
-      if (!providerCode) {
-        continue;
-      }
+        try {
+          return await getAidapayDataPlans(providerCode);
+        } catch (error) {
+          console.warn('[aidapay] Failed to load provider plans:', {
+            provider: providerCode,
+            message: error?.message || error,
+          });
+          return [];
+        }
+      })
+    );
 
-      const providerPlans = await getAidapayDataPlans(providerCode);
-      plans = plans.concat(providerPlans);
-    }
-
-    return plans;
+    return providerPlanGroups.flat();
 
   } catch(err){
     console.error('Error retrieving Aidapay data plans:', err);

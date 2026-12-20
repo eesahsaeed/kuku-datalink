@@ -12,8 +12,8 @@ import { isDev } from '../lib/helper';
 var routes = [
   {
     path: '/',
-    name: 'Dashboard',
-    icon: 'tim-icons icon-chart-pie-36',
+    name: 'Home',
+    icon: 'fas fa-house',
     component: <Home />,
     layout: '',
     requiresAuth: false,
@@ -21,7 +21,7 @@ var routes = [
   {
     path: '/wallet',
     name: 'Wallet',
-    icon: 'tim-icons icon-wallet-43',
+    icon: 'fas fa-wallet',
     component: <Wallet />,
     layout: '',
     requiresAuth: true,
@@ -29,7 +29,7 @@ var routes = [
   {
     path: '/profile',
     name: 'Profile',
-    icon: 'tim-icons icon-single-02',
+    icon: 'fas fa-user',
     component: <Profile />,
     layout: '',
     requiresAuth: true,
@@ -55,7 +55,7 @@ var routes = [
   {
     path: '/support',
     name: 'Support',
-    icon: 'tim-icons icon-single-02',
+    icon: 'fas fa-headset',
     component: <Support />,
     layout: '',
     requiresAuth: true,
@@ -72,11 +72,12 @@ var routes = [
   {
     path: '/wallet-test',
     name: 'Wallet Test',
-    icon: 'tim-icons icon-settings-gear-63',
+    icon: 'fas fa-gear',
     component: <WalletTest />,
     layout: '',
     requiresAuth: true,
     showInSidebar: isDev(),
+    badge: 'TEST',
   },
 ];
 

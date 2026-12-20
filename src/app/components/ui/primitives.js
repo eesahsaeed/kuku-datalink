@@ -10,13 +10,10 @@
 import { createPortal } from 'react-dom';
 import {
   Button as AriaButton,
-  Dialog,
   FieldError as AriaFieldError,
   Form as AriaForm,
   Input as AriaInput,
   Label as AriaLabel,
-  Modal as AriaModal,
-  ModalOverlay,
 } from 'react-aria-components';
 import CurrencyInput from 'react-currency-input-field';
 
@@ -513,40 +510,44 @@ export function Modal({
   ...props
 }) {
   const titleId = useId();
+  useEffect(() => {
+    if (!isOpen || !keyboard) return undefined;
+    const handleKeyDown = (event) => {
+      if (event.key === 'Escape') handleOpenChange(false);
+    };
+    document.addEventListener('keydown', handleKeyDown);
+    return () => document.removeEventListener('keydown', handleKeyDown);
+  }, [isOpen, keyboard]);
   const handleOpenChange = (nextOpen) => {
     if (!nextOpen) {
       toggle?.();
     }
   };
 
-  if (typeof document === 'undefined') return null;
+  if (!isOpen || typeof document === 'undefined') return null;
   return createPortal(
-    <ModalOverlay
-      isOpen={Boolean(isOpen)}
-      onOpenChange={handleOpenChange}
-      isDismissable={backdrop !== 'static'}
-      isKeyboardDismissDisabled={keyboard === false}
+    <div
       className={cx('ra-modal-overlay', overlayClassName)}
+      onClick={backdrop !== 'static' ? () => handleOpenChange(false) : undefined}
+      style={{ position: 'fixed', top: 0, right: 0, bottom: 0, left: 0, backgroundColor: 'rgba(0, 0, 0, 0.5)', zIndex: 9998 }}
     >
-      <AriaModal
+      <div
         className={cx(
           'ra-modal-shell',
           size ? `ra-modal-${size}` : 'ra-modal-md',
           centered && 'ra-modal-centered',
           modalClassName
         )}
+        style={{ position: 'fixed', top: '50%', left: '50%', transform: 'translate(-50%, -50%)', zIndex: 9999 }}
+        onClick={(event) => event.stopPropagation()}
       >
-        <Dialog
-          aria-labelledby={titleId}
-          className={cx('ra-modal-content', className)}
-          {...props}
-        >
+        <div aria-labelledby={titleId} role="dialog" aria-modal="true" className={cx('ra-modal-content', className)} {...props}>
           <ModalContext.Provider value={{ toggle, titleId }}>
             {children}
           </ModalContext.Provider>
-        </Dialog>
-      </AriaModal>
-    </ModalOverlay>,
+        </div>
+      </div>
+    </div>,
     document.body
   );
 }

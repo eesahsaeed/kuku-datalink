@@ -10,7 +10,7 @@ import {
 
 import CustomerNavbar from 'components/Navbars/CustomerNavbar.js';
 import Footer from 'components/Footer/Footer.js';
-import Sidebar from 'components/Sidebar/Sidebar.js';
+import Sidebar, { KukuSidebarIcon } from 'components/Sidebar/Sidebar.js';
 import routes from 'customerRoutes';
 import {
   getUser,
@@ -85,7 +85,7 @@ export default function CustomerLayout() {
         matchPath({ path: route.fullPath, end: false }, normalizedPath)
       );
 
-    return partialMatch?.name || 'Dashboard';
+    return partialMatch?.name || 'Home';
   };
 
   const pageTitle = getBrandText(location.pathname);
@@ -104,18 +104,23 @@ export default function CustomerLayout() {
   };
 
   return (
-    <div className="kuku-layout-shell">
+    <div
+      className={`kuku-layout-shell${
+        isAuthenticated ? ' kuku-layout-shell-authenticated' : ''
+      }`}
+    >
       {isAuthenticated ? (
         <Sidebar
           routes={routes}
           logo={{ innerLink: '/', text: 'Kuku Data', imgSrc: logo }}
           toggleSidebar={toggleSidebar}
+          showWallet
         />
       ) : null}
       <div className="kuku-main-panel">
         <CustomerNavbar
           brandText={pageTitle}
-          breadcrumb={`Home / ${pageTitle}`}
+          breadcrumb={pageTitle === 'Home' ? 'Home' : `Home / ${pageTitle}`}
           toggleSidebar={isAuthenticated ? toggleSidebar : undefined}
           sidebarOpened={sidebarOpened}
         />
@@ -129,28 +134,18 @@ export default function CustomerLayout() {
       </div>
       {isAuthenticated ? (
         <>
-          <style>{`
-            .kuku-mobile-bottom-nav{display:none}
-            @media(max-width:700px){
-              .kuku-layout-content{padding-bottom:96px}
-              .kuku-mobile-bottom-nav{position:fixed;right:0;bottom:0;left:0;z-index:30;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));padding:7px 8px calc(7px + env(safe-area-inset-bottom));border-top:1px solid #e2e8f0;background:rgba(255,255,255,.97);box-shadow:0 -5px 18px rgba(15,23,42,.07);backdrop-filter:blur(12px)}
-              .kuku-mobile-bottom-nav a{display:flex;min-width:0;min-height:48px;flex-direction:column;align-items:center;justify-content:center;gap:4px;border-radius:8px;color:#718096;text-decoration:none;font-size:9px;font-weight:650;line-height:1.1;-webkit-tap-highlight-color:transparent}
-              .kuku-mobile-bottom-nav a i{font-size:16px;line-height:1}
-              .kuku-mobile-bottom-nav a.active{color:#1d4ed8}
-            }
-          `}</style>
-          <nav className="kuku-mobile-bottom-nav" aria-label="Primary navigation">
+          <nav className="kuku-mobile-bottom-nav" aria-label="Customer primary navigation">
             {[
-              { key: 'home', label: 'Home', to: '/', icon: 'fas fa-house' },
-              { key: 'wallet', label: 'Wallet', to: '/wallet', icon: 'fas fa-wallet' },
+              { key: 'home', label: 'Home', to: '/', icon: 'dashboard' },
+              { key: 'wallet', label: 'Wallet', to: '/wallet', icon: 'wallet' },
               {
                 key: 'history',
                 label: 'History',
                 to: '/wallet#wallet-activity',
-                icon: 'fas fa-clock-rotate-left',
+                icon: 'history',
               },
-              { key: 'support', label: 'Support', to: '/support', icon: 'fas fa-headset' },
-              { key: 'account', label: 'Account', to: '/profile', icon: 'fas fa-user' },
+              { key: 'support', label: 'Support', to: '/support', icon: 'support' },
+              { key: 'account', label: 'Account', to: '/profile', icon: 'user' },
             ].map((item) => (
               <Link
                 key={item.key}
@@ -158,7 +153,7 @@ export default function CustomerLayout() {
                 className={isMobileNavActive(item.key) ? 'active' : ''}
                 aria-current={isMobileNavActive(item.key) ? 'page' : undefined}
               >
-                <i className={item.icon} aria-hidden="true" />
+                <KukuSidebarIcon name={item.icon} size={17} />
                 <span>{item.label}</span>
               </Link>
             ))}

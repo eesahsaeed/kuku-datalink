@@ -23,14 +23,36 @@ planRouter.get('/plans', async (req, res) => {
     if (!(localEnv === 'development')) {
       return res.json(demoPlans);
     } else {
-      const aidapayPlans = await fetchAidapayDataPlans();
-      const ddsPlans = await fetchDDSDataPlans();
+      const [aidapayResult, ddsResult] = await Promise.allSettled([
+        fetchAidapayDataPlans(),
+        fetchDDSDataPlans(),
+      ]);
+
+      const aidapayPlans =
+        aidapayResult.status === 'fulfilled' ? aidapayResult.value : [];
+      const ddsPlans = ddsResult.status === 'fulfilled' ? ddsResult.value : [];
+
+      if (aidapayResult.status === 'rejected') {
+        console.warn('[plans] Aidapay catalog unavailable:', aidapayResult.reason?.message);
+      }
+      if (ddsResult.status === 'rejected') {
+        console.warn('[plans] DirectoTech catalog unavailable:', ddsResult.reason?.message);
+      }
 
       const plans = mergePlans({ aidapayPlans, ddsPlans });
 
       const dbPlans = await readPlanOverrides();
 
       const latestPlans = getCustomerPlans(plans, dbPlans);
+
+      const hasCustomerPlans = Object.values(latestPlans || {}).some(
+        (networkPlans) => Array.isArray(networkPlans) && networkPlans.length > 0
+      );
+
+      if (!hasCustomerPlans) {
+        console.warn('[plans] Provider catalogs returned no plans; serving demo catalog.');
+        return res.json(demoPlans);
+      }
 
       console.log(latestPlans)
 

@@ -72,6 +72,23 @@ const normalizePurchaseView = (value = '') => {
 const getPrimaryPurchaseLabel = (purchaseView = 'data') =>
   normalizePurchaseView(purchaseView) === 'airtime' ? 'Airtime' : 'Data';
 
+const readPurchaseHashParams = (hash = '') => {
+  const hashQueryIndex = String(hash).indexOf('?');
+  if (!String(hash).startsWith('#purchase') || hashQueryIndex < 0) {
+    return new URLSearchParams();
+  }
+
+  return new URLSearchParams(String(hash).slice(hashQueryIndex + 1));
+};
+
+const writePurchaseHashParams = (params) => {
+  const query = params.toString();
+  const hash = query ? `#purchase?${query}` : '';
+  const url = `${window.location.pathname}${window.location.search}${hash}`;
+  window.history.replaceState(window.history.state, '', url);
+  return hash;
+};
+
 const sanitizeDigits = (value = '') => String(value || '').replace(/\D/g, '');
 
 const formatWalletBalance = (value) =>
@@ -96,7 +113,8 @@ const hasAuthenticatedSession = () => {
 };
 
 function Home() {
-  const [searchParams, setSearchParams] = useSearchParams();
+  const [searchParams] = useSearchParams();
+  const [purchaseHash, setPurchaseHash] = useState(() => window.location.hash);
   const navigate = useNavigate();
   const socket = useSocket();
   const [user, setUser] = useState(() => getUser());
@@ -104,11 +122,14 @@ function Home() {
   const [rewardPoints, setRewardPoints] = useState(null);
   const initialPurchaseState = React.useMemo(() => {
     const storedSelection = readDataPurchaseSelection();
+    const hashParams = readPurchaseHashParams(window.location.hash);
+    const readSelectionParam = (key) =>
+      hashParams.get(key) || searchParams.get(key) || '';
     const purchaseNetworkParam = String(
-      searchParams.get('purchaseNetwork') || storedSelection.network || ''
+      readSelectionParam('purchaseNetwork') || storedSelection.network || ''
     ).toLowerCase();
     const purchaseView = normalizePurchaseView(
-      searchParams.get('purchaseView')
+      readSelectionParam('purchaseView')
     );
 
     return {
@@ -116,10 +137,10 @@ function Home() {
       primaryPurchaseView: getPrimaryPurchaseLabel(purchaseView),
       purchaseNetwork: NETWORK_PARAM_TO_LABEL[purchaseNetworkParam] || '',
       purchaseGroup:
-        String(searchParams.get('purchaseGroup') || '') ||
+        String(readSelectionParam('purchaseGroup')) ||
         String(storedSelection.duration || ''),
       purchasePlan:
-        String(searchParams.get('purchasePlan') || '') ||
+        String(readSelectionParam('purchasePlan')) ||
         String(storedSelection.planCode || ''),
       purchaseModal: String(searchParams.get('purchaseModal') || ''),
       dataPhone: sanitizeDigits(searchParams.get('dataPhone') || ''),
@@ -258,7 +279,7 @@ function Home() {
   }, [socket, user?._id, user?.id]);
 
   const handleGuestSignup = () => {
-    const returnTo = `${window.location.pathname}${window.location.search}`;
+    const returnTo = `${window.location.pathname}${window.location.search}${window.location.hash}`;
     setPendingAuthRedirect(returnTo);
     navigate(buildAuthNavigationTarget('/signup', returnTo));
   };
@@ -267,7 +288,7 @@ function Home() {
     (selection = {}) => {
       saveDataPurchaseSelection(selection);
 
-      const nextParams = new URLSearchParams(searchParams);
+      const nextParams = readPurchaseHashParams(purchaseHash);
       nextParams.set('purchaseView', 'data');
 
       ['purchaseNetwork', 'purchaseGroup', 'purchasePlan'].forEach((key) => {
@@ -285,15 +306,22 @@ function Home() {
         }
       });
 
-      setSearchParams(nextParams, { replace: true });
+      setPurchaseHash(writePurchaseHashParams(nextParams));
     },
-    [searchParams, setSearchParams]
+    [purchaseHash]
   );
 
   useEffect(() => {
-    const network = String(searchParams.get('purchaseNetwork') || '').trim();
-    const duration = String(searchParams.get('purchaseGroup') || '').trim();
-    const planCode = String(searchParams.get('purchasePlan') || '').trim();
+    const hashParams = readPurchaseHashParams(purchaseHash);
+    const network = String(
+      hashParams.get('purchaseNetwork') || searchParams.get('purchaseNetwork') || ''
+    ).trim();
+    const duration = String(
+      hashParams.get('purchaseGroup') || searchParams.get('purchaseGroup') || ''
+    ).trim();
+    const planCode = String(
+      hashParams.get('purchasePlan') || searchParams.get('purchasePlan') || ''
+    ).trim();
 
     if (!network && !duration && !planCode) return;
 
@@ -305,7 +333,7 @@ function Home() {
     }
     if (duration) setSelectedPlanGroup(duration);
     if (planCode) setSelectedPlanCode(planCode);
-  }, [purchaseSearch]);
+  }, [purchaseHash, purchaseSearch, searchParams]);
 
   const handleNetworkSelect = useCallback(
     (network) => {
@@ -369,11 +397,11 @@ function Home() {
     (view) => {
       const nextView = view === 'Airtime' ? 'airtime' : 'data';
       setAirtimeOrData(view);
-      const nextParams = new URLSearchParams(searchParams);
+      const nextParams = readPurchaseHashParams(purchaseHash);
       nextParams.set('purchaseView', nextView);
-      setSearchParams(nextParams, { replace: true });
+      setPurchaseHash(writePurchaseHashParams(nextParams));
     },
-    [searchParams, setSearchParams]
+    [purchaseHash]
   );
 
   const closeAirtimePurchase = useCallback(() => {
@@ -381,25 +409,44 @@ function Home() {
   }, []);
 
   useEffect(() => {
-    axios.get("/api/plan/plans")
-    .then(res => {
-      const plansData = res.data || {};
+    const controller = new AbortController();
+    let isCurrent = true;
 
-      // console.log(plansData)
+    axios
+      .get('/api/plan/plans', { timeout: 30000, signal: controller.signal })
+      .then((response) => {
+        if (!isCurrent) return;
 
-      if (plansData.success && plansData.plans) {
-        setDataPlans(plansData.plans);
-      } else {
+        const plansData = response?.data || {};
+        const plans = plansData?.plans || plansData?.data?.plans;
+        const hasPlanGroups =
+          plans &&
+          typeof plans === 'object' &&
+          Object.values(plans).some(
+            (networkPlans) => Array.isArray(networkPlans) && networkPlans.length > 0
+          );
+
+        if (plansData.success !== false && hasPlanGroups) {
+          setDataPlans(plans);
+          setCatalogError('');
+        } else {
+          setCatalogError('Unable to load data plans. Please try again later.');
+        }
+      })
+      .catch((error) => {
+        if (!isCurrent || error?.code === 'ERR_CANCELED') return;
+
+        console.error('[home] Failed to fetch data plans:', error);
         setCatalogError('Unable to load data plans. Please try again later.');
-      }
-    })
-    .catch(err => {
-      console.log(err)
-      setCatalogError('Unable to load data plans. Please try again later.');
-    })
-    .finally(() => {
-      setLoading(false);
-    })
+      })
+      .finally(() => {
+        if (isCurrent) setLoading(false);
+      });
+
+    return () => {
+      isCurrent = false;
+      controller.abort();
+    };
   }, []);
 
   // Welcome message for new users
@@ -413,7 +460,10 @@ function Home() {
       const newParams = new URLSearchParams(searchParams);
       newParams.delete('newUser');
       setTimeout(() => {
-        navigate({ search: newParams.toString() }, { replace: true });
+        navigate(
+          { search: newParams.toString(), hash: window.location.hash },
+          { replace: true }
+        );
       }, 5000);
     }
   }, []);

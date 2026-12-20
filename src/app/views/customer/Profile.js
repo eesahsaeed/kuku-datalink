@@ -1,15 +1,10 @@
 import React, { useState, useEffect, useRef } from 'react';
+import { format, isValid } from 'date-fns';
 import {
   Container,
-  Row,
-  Col,
   Card,
   CardBody,
-  CardTitle,
   Button,
-  ListGroup,
-  ListGroupItem,
-  Badge,
   Modal,
   ModalHeader,
   ModalBody,
@@ -19,7 +14,6 @@ import {
   Label,
   Input,
   FormFeedback,
-  InputGroup,
 } from 'components/ui/primitives';
 import { useNavigate } from 'react-router-dom';
 import axios from 'axios';
@@ -306,7 +300,9 @@ const Profile = () => {
   const [loading, setLoading] = useState(true);
   const [editModalOpen, setEditModalOpen] = useState(false);
   const [changePinModalOpen, setChangePinModalOpen] = useState(false);
-  const [copied, setCopied] = useState(false);
+  const [copiedField, setCopiedField] = useState(null);
+  const [walletBalance, setWalletBalance] = useState(null);
+  const [rewardPoints, setRewardPoints] = useState(null);
 
   useEffect(() => {
     const user = getUser();
@@ -317,41 +313,81 @@ const Profile = () => {
     const { fullName } = user;
     document.title = `Profile - ${fullName}`;
     setCurrentUser(user);
+    const cachedBalance = Number(user?.wallet?.balance ?? user?.walletBalance);
+    if (Number.isFinite(cachedBalance)) setWalletBalance(cachedBalance);
 
     // Fetch latest user data
     axios
-      .get(`/api/authentication/me`, {
+    .get(`/api/authentication/me`, {
+      headers: { Authorization: `Bearer ${user.token}` },
+      timeout: networkTimeout,
+    })
+    .then((res) => {
+      if (res.data.success) {
+        const merged = { ...user, ...res.data.user };
+        setCurrentUser(merged);
+      }
+    })
+    .catch((err) => console.error('Failed to fetch user details:', err))
+    .finally(() => setLoading(false));
+
+    axios
+      .get('/api/wallet/me', {
+        headers: { Authorization: 'Bearer ' + user.token },
+        timeout: networkTimeout,
+      })
+      .then((res) => {
+        const balance = Number(res.data?.wallet?.balance);
+        if (res.data?.success && Number.isFinite(balance)) {
+          setWalletBalance(balance);
+        }
+      })
+      .catch(() => {});
+
+    axios
+      .get('/api/reward/points', {
         headers: { Authorization: `Bearer ${user.token}` },
         timeout: networkTimeout,
       })
       .then((res) => {
-        if (res.data.success) {
-          const merged = { ...user, ...res.data.user };
-          setCurrentUser(merged);
-        }
+        const points = Number(res.data?.data?.points);
+        if (res.data?.success && Number.isFinite(points)) setRewardPoints(points);
       })
-      .catch((err) => console.error('Failed to fetch user details:', err))
-      .finally(() => setLoading(false));
+      .catch(() => {});
   }, [navigate]);
 
   const formatMemberSince = (createdAt) => {
     if (!createdAt) return 'Not available';
     const date = new Date(createdAt);
-    if (Number.isNaN(date.getTime())) return 'Not available';
-    return date.toLocaleDateString('en-NG', {
-      year: 'numeric',
-      month: 'long',
-      day: 'numeric',
-    });
+    return isValid(date) ? format(date, 'MMMM yyyy') : 'Not available';
   };
+
+  const formatWalletBalance = (amount) =>
+    new Intl.NumberFormat('en-NG', {
+      style: 'currency',
+      currency: 'NGN',
+      minimumFractionDigits: 2,
+      maximumFractionDigits: 2,
+    }).format(Number(amount || 0));
+
+  const userRoles = Array.isArray(currentUser?.roles)
+    ? currentUser.roles
+    : currentUser?.role
+      ? [currentUser.role]
+      : [];
+  const profileRole = userRoles.includes('admin') || currentUser?.adminDashboardAccess
+    ? 'Administrator'
+    : userRoles.includes('staff')
+      ? 'Staff'
+      : 'Customer';
 
   const hasVirtualAccount = currentUser?.virtualAccount?.virtual_account_number;
   const virtualAccountBankName =
     currentUser?.virtualAccount?.bank_name || 'Paystack Bank Partner';
 
-  const copyAccountNumber = () => {
-    setCopied(true);
-    setTimeout(() => setCopied(false), 2000);
+  const showCopiedField = (field) => {
+    setCopiedField(field);
+    setTimeout(() => setCopiedField(null), 2000);
   };
 
   const retryVirtualAccountProvision = async () => {
@@ -379,7 +415,7 @@ const Profile = () => {
       const pending = error.response?.data?.pending;
       toast[pending ? 'warning' : 'error'](
         error.response?.data?.message ||
-          'Could not provision virtual account right now'
+        'Could not provision virtual account right now'
       );
     }
   };
@@ -395,279 +431,296 @@ const Profile = () => {
   }
 
   return (
-    <Container style={{ backgroundColor: '#f4f7f9', marginTop: 5 }}>
-      <Row className="justify-content-center">
-        <Col md="8" lg="6">
-          {/* Profile Card */}
-          <Card className="profile-hero-card border-0 shadow-lg rounded-4 mb-4">
-            <div className="profile-hero-cover" />
-            <CardBody className="pb-5 pt-0 text-center position-relative profile-container">
-              <div
-                className="profile-hero-avatar rounded-circle bg-white p-2 shadow position-absolute start-50 translate-middle-x"
-                style={{ top: '-68px', width: '136px', height: '136px' }}
-              >
-                <div className="profile-hero-avatar-inner rounded-circle w-100 h-100 d-flex align-items-center justify-content-center bg-primary text-white fs-2 fw-bold">
-                  <div className="profile-name-avatar">
-                    {currentUser?.fullName?.charAt(0)?.toUpperCase() || '?'}
-                  </div>
-                </div>
-              </div>
-              <div className="profile-hero-copy">
-                <h2 className="fw-bold mb-1">
-                  {currentUser?.fullName || 'User'}
-                </h2>
-                <p className="text-muted mb-4">{currentUser?.emailAddress}</p>
-                <Button
-                  color="primary"
-                  className="px-5 py-2 fw-bold rounded-pill shadow-md mb-4"
-                  onClick={() => setEditModalOpen(true)}
-                >
-                  <i className="fas fa-edit me-2"></i> Edit Profile
-                </Button>
-              </div>
-
-              {/* User Information */}
-              <ListGroup flush className="text-start mt-4 w-100">
-                <ListGroupItem className="px-0 py-3 border-top">
-                  <Row>
-                    <Col xs="5" className="text-muted">
-                      Email
-                    </Col>
-                    <Col xs="7" className="fw-medium">
-                      {currentUser?.emailAddress || '—'}
-                    </Col>
-                  </Row>
-                </ListGroupItem>
-                <ListGroupItem className="px-0 py-3">
-                  <Row>
-                    <Col xs="5" className="text-muted">
-                      Phone
-                    </Col>
-                    <Col xs="7" className="fw-medium">
-                      {currentUser?.phoneNumber || 'Not added yet'}
-                    </Col>
-                  </Row>
-                </ListGroupItem>
-                <ListGroupItem className="px-0 py-3">
-                  <Row>
-                    <Col xs="5" className="text-muted">
-                      Member Since
-                    </Col>
-                    <Col xs="7" className="fw-medium">
-                      {formatMemberSince(currentUser?.createdAt)}
-                    </Col>
-                  </Row>
-                </ListGroupItem>
-                <ListGroupItem className="px-0 py-3 border-bottom">
-                  <Row>
-                    <Col xs="5" className="text-muted">
-                      Account Status
-                    </Col>
-                    <Col xs="7">
-                      <Badge
-                        color={currentUser?.blocked ? 'danger' : 'success'}
-                        className="fs-6 px-3 py-2"
-                      >
-                        {currentUser?.blocked ? 'Blocked' : 'Active'}
-                      </Badge>
-                    </Col>
-                  </Row>
-                </ListGroupItem>
-              </ListGroup>
-            </CardBody>
-          </Card>
-
-          {/* Virtual Account Section */}
-          <Card className="border-0 shadow-sm rounded-4 mb-4">
-            <CardBody className="p-4">
-              <CardTitle tag="h5" className="mb-4 fw-bold">
-                Virtual Account
-              </CardTitle>
-              {hasVirtualAccount ? (
-                <div className="mb-5">
-                  <div className="d-flex justify-content-between align-items-center mb-3">
-                    <h6 className="text-muted mb-0 fw-semibold fs-5">
-                      Personal Virtual Account
-                    </h6>
-                    <Badge color="success" pill className="px-4 py-2 fw-medium">
-                      Active
-                    </Badge>
-                  </div>
-                  <div className="bg-white border rounded-4 shadow-sm overflow-hidden">
-                    <div className="d-flex align-items-center justify-content-between px-4 py-3 bg-light border-bottom">
-                      <div className="wallet-bank-highlight">
-                        <span className="wallet-bank-highlight-label">
-                          Funding Bank
-                        </span>
-                        <span className="wallet-bank-highlight-name">
-                          <i
-                            className="fas fa-building-columns"
-                            aria-hidden="true"
-                          />
-                          {virtualAccountBankName}
-                        </span>
-                      </div>
-                      <small className="wallet-bank-highlight-meta">
-                        Virtual Account
-                      </small>
-                    </div>
-                    <div className="p-4">
-                      <div className="text-center mb-4">
-                        <h6 className="text-muted mb-2 small fw-semibold">
-                          ACCOUNT NUMBER
-                        </h6>
-                        <InputGroup
-                          size="lg"
-                          className="mb-3 justify-content-center wallet-account-number-group"
-                        >
-                          <Input
-                            value={
-                              currentUser.virtualAccount.virtual_account_number
-                            }
-                            onClick={copyAccountNumber}
-                            className="text-center font-monospace fw-bold border-0 bg-transparent shadow-none wallet-account-number-input"
-                            style={{
-                              background: 'transparent !important',
-                              border: 'none',
-                              outline: 'none',
-                              boxShadow: 'none',
-                              cursor: 'pointer',
-                            }}
-                            readOnly
-                          />
-                          <CopyToClipboard
-                            text={
-                              currentUser.virtualAccount.virtual_account_number
-                            }
-                            onCopy={copyAccountNumber}
-                          >
-                            <button
-                              type="button"
-                              className={`wallet-account-copy-button${
-                                copied ? ' is-copied' : ''
-                              }`}
-                            >
-                              {copied ? (
-                                <span className="d-flex align-items-center justify-content-center">
-                                  <i className="fas fa-check"></i>
-                                  <span className="wallet-account-copy-button-label">
-                                    Copied
-                                  </span>
-                                </span>
-                              ) : (
-                                <span className="d-flex align-items-center justify-content-center">
-                                  <i className="far fa-copy"></i>
-                                  <span className="wallet-account-copy-button-label">
-                                    Copy
-                                  </span>
-                                </span>
-                              )}
-                            </button>
-                          </CopyToClipboard>
-                        </InputGroup>
-                        <div className="wallet-fee-note wallet-fee-note-centered">
-                          Transfer to this account with 0% fees. Your wallet
-                          updates automatically after payment confirmation.
-                        </div>
-                      </div>
-                      <Row className="text-center small text-muted g-0">
-                        <Col>
-                          <strong>Account Name:</strong>
-                          <br />
-                          {currentUser.fullName}
-                        </Col>
-                        <Col className="border-start border-end">
-                          <strong>Bank:</strong>
-                          <br />
-                          <span className="wallet-bank-inline">
-                            <i
-                              className="fas fa-building-columns"
-                              aria-hidden="true"
-                            />
-                            {virtualAccountBankName}
-                          </span>
-                        </Col>
-                        <Col>
-                          <strong>Currency:</strong>
-                          <br />
-                          NGN
-                        </Col>
-                      </Row>
-                    </div>
-                  </div>
-                  <div className="text-center mt-4">
-                    <div className="wallet-fee-note wallet-fee-note-centered wallet-profile-fee-note">
-                      Use this account number to receive payments directly into
-                      your wallet with 0% fees. Funds are usually credited
-                      instantly.
-                    </div>
-                  </div>
-                </div>
-              ) : (
-                <div className="text-center py-4">
-                  <i className="fas fa-bank fa-3x text-muted mb-3"></i>
-                  <h6 className="text-muted mb-3">
-                    No personal virtual account yet
-                  </h6>
-                  <p className="text-muted small mb-4">
-                    Your Paystack virtual account is not ready yet. Retry
-                    provisioning.
-                  </p>
-                  <Button
-                    color="primary"
-                    className="px-5 rounded-pill"
-                    onClick={retryVirtualAccountProvision}
+    <Container className="profile-page">
+      <div className="profile-dashboard-grid">
+        <Card className="profile-dashboard-hero">
+          <div className="profile-dashboard-identity">
+            <div className="profile-dashboard-avatar">
+              <div>{currentUser?.fullName?.charAt(0)?.toUpperCase() || '?'}</div>
+            </div>
+            <div className="profile-dashboard-hero-copy">
+              <div className="profile-dashboard-name-row">
+                <h2>{currentUser?.fullName || 'User'}</h2>
+                {currentUser?.emailVerified && (
+                  <svg
+                    className="profile-dashboard-verified-badge"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    role="img"
+                    aria-label="Verified account"
+                    focusable="false"
                   >
-                    Retry Provisioning
-                  </Button>
-                </div>
-              )}
-            </CardBody>
-          </Card>
-
-          {/* Quick Actions */}
-          <Card className="border-0 shadow-sm rounded-4">
-            <CardBody className="p-4">
-              <CardTitle tag="h5" className="mb-4 fw-bold">
-                Quick Actions
-              </CardTitle>
-              <div className="profile-quick-actions d-grid">
-                {currentUser.authType === 'email' && (
-                  <Button
-                    color="secondary"
-                    className="profile-quick-action-btn py-3 text-start"
-                    onClick={() => navigate('/forgot-password')}
-                  >
-                    <i className="fas fa-lock me-3"></i> Change Password
-                  </Button>
+                    <path d="M3.85 8.62a4 4 0 0 1 4.77-4.77 4 4 0 0 1 6.76 0 4 4 0 0 1 4.77 4.77 4 4 0 0 1 0 6.76 4 4 0 0 1-4.77 4.77 4 4 0 0 1-6.76 0 4 4 0 0 1-4.77-4.77 4 4 0 0 1 0-6.76Z" />
+                    <path d="m9 12 2 2 4-4" />
+                  </svg>
                 )}
-                <Button
-                  color="info"
-                  className="profile-quick-action-btn py-3 text-start"
-                  onClick={() => setChangePinModalOpen(true)}
-                >
-                  <i className="fas fa-key me-3"></i> Change Transaction PIN
-                </Button>
-                <Button
-                  color="light"
-                  className="profile-quick-action-btn py-3 text-start"
-                  onClick={() => navigate('/forgot-pin')}
-                >
-                  <i className="fas fa-unlock-alt me-3"></i> Forgot Transaction
-                  PIN
-                </Button>
-                <Button
-                  color="danger"
-                  className="profile-quick-action-btn py-3 text-start"
-                  onClick={signout}
-                >
-                  <i className="fas fa-sign-out-alt me-3"></i> Log Out
+              </div>
+              <p>{currentUser?.emailAddress || '—'}</p>
+              <div className="profile-dashboard-pills">
+                <span className={currentUser?.blocked ? 'profile-state-pill is-blocked' : 'profile-state-pill is-active'}>
+                  <i className="fas fa-circle" aria-hidden="true" />
+                  {currentUser?.blocked ? 'Blocked Account' : 'Active Account'}
+                </span>
+                <span className="profile-role-pill">{profileRole}</span>
+              </div>
+            </div>
+            <Button
+              className="profile-edit-button"
+              aria-label="Edit profile"
+              onClick={() => setEditModalOpen(true)}
+            >
+              <i className="fas fa-pen" aria-hidden="true" />
+              <span>Edit Profile</span>
+            </Button>
+          </div>
+
+          <div className="profile-card-body profile-dashboard-details" style={{backgroundColor: "white"}}>
+            <div className="profile-dashboard-details-heading">
+              <div className="profile-dashboard-details-heading-copy">
+                <h3>Profile details</h3>
+                <p>Manage account credentials, role, and status</p>
+              </div>
+              <span className="profile-details-tag">Account information</span>
+            </div>
+            <dl className="profile-details-grid">
+              <div className="profile-details-group">
+                <div className="profile-detail-item">
+                  <div className="profile-detail-topline">
+                    <dt><i className="far fa-envelope" aria-hidden="true" /> Email Address</dt>
+                    {currentUser?.emailVerified ? (
+                      <span className="profile-detail-verified">
+                        <i className="fas fa-check-circle" aria-hidden="true" /> Verified
+                      </span>
+                    ) : null}
+                  </div>
+                  <dd>
+                    <span>{currentUser?.emailAddress || '—'}</span>
+                    {currentUser?.emailAddress ? (
+                      <CopyToClipboard
+                        text={currentUser.emailAddress}
+                        onCopy={() => showCopiedField('email')}
+                      >
+                        <button type="button" className="profile-detail-copy" aria-label="Copy email address">
+                          <i className={copiedField === 'email' ? 'fas fa-check' : 'far fa-copy'} aria-hidden="true" />
+                        </button>
+                      </CopyToClipboard>
+                    ) : null}
+                  </dd>
+                </div>
+                <div className="profile-detail-item">
+                  <div className="profile-detail-topline">
+                    <dt><i className="fas fa-phone" aria-hidden="true" /> Phone Number</dt>
+                  </div>
+                  <dd>
+                    <span>{currentUser?.phoneNumber || 'Not added yet'}</span>
+                    {currentUser?.phoneNumber ? (
+                      <CopyToClipboard
+                        text={currentUser.phoneNumber}
+                        onCopy={() => showCopiedField('phone')}
+                      >
+                        <button type="button" className="profile-detail-copy" aria-label="Copy phone number">
+                          <i className={copiedField === 'phone' ? 'fas fa-check' : 'far fa-copy'} aria-hidden="true" />
+                        </button>
+                      </CopyToClipboard>
+                    ) : null}
+                  </dd>
+                </div>
+                <div className="profile-detail-item">
+                  <div className="profile-detail-topline">
+                    <dt><i className="fas fa-user-shield" aria-hidden="true" /> Role</dt>
+                  </div>
+                  <dd>
+                    <span>{profileRole}</span>
+                    {profileRole === 'Administrator' ? (
+                      <span className="profile-detail-privilege">Admin Privileges</span>
+                    ) : null}
+                  </dd>
+                </div>
+              </div>
+              <div className="profile-details-divider" aria-hidden="true" />
+              <div className="profile-details-group">
+                <div className="profile-detail-item">
+                  <div className="profile-detail-topline">
+                    <dt><i className="far fa-check-circle" aria-hidden="true" /> Account Status</dt>
+                  </div>
+                  <dd className={currentUser?.blocked ? 'profile-detail-status is-blocked' : 'profile-detail-status is-active'}>
+                    <i className="fas fa-circle" aria-hidden="true" />
+                    {currentUser?.blocked ? 'Blocked' : 'Active'}
+                  </dd>
+                </div>
+                <div className="profile-detail-item">
+                  <div className="profile-detail-topline">
+                    <dt><i className="far fa-calendar" aria-hidden="true" /> Member Since</dt>
+                  </div>
+                  <dd>
+                    <span>{formatMemberSince(currentUser?.createdAt)}</span>
+                    {!currentUser?.createdAt ? <i className="fas fa-info-circle profile-member-since-info" aria-label="Join date unavailable" /> : null}
+                  </dd>
+                </div>
+              </div>
+            </dl>
+          </div>
+        </Card>
+
+        <Card className="profile-dashboard-account">
+          <CardBody className="profile-card-body">
+            <div className="profile-account-heading">
+              <i className="fas fa-landmark" aria-hidden="true" />
+              <h2>Wallet &amp; Virtual Account</h2>
+              {hasVirtualAccount ? (
+                <span className="profile-account-status">
+                  <i className="fas fa-circle" aria-hidden="true" /> Active
+                </span>
+              ) : null}
+            </div>
+            <div className="profile-account-overview">
+              <div className="profile-account-metric profile-wallet-metric">
+                <span><i className="fas fa-wallet" aria-hidden="true" /> Wallet balance</span>
+                <strong>{walletBalance === null ? '—' : formatWalletBalance(walletBalance)}</strong>
+              </div>
+              <div className="profile-account-metric profile-points-metric">
+                <span><i className="fas fa-award" aria-hidden="true" /> Reward points</span>
+                <strong>{rewardPoints === null ? '—' : rewardPoints.toLocaleString('en-NG')}</strong>
+              </div>
+            </div>
+            {hasVirtualAccount ? (
+              <>
+                <div className="profile-account-number profile-bank-details">
+                  <div className="profile-bank-top-row">
+                    <div className="profile-bank-detail-cell">
+                      <span className="profile-bank-detail-label"><i className="fas fa-building" aria-hidden="true" /> Bank</span>
+                      <strong>{virtualAccountBankName}</strong>
+                    </div>
+                    <CopyToClipboard
+                      text={currentUser.virtualAccount.virtual_account_number}
+                      onCopy={() => showCopiedField('number')}
+                    >
+                    <button type="button" className="profile-bank-detail-cell profile-bank-account-number" aria-label="Copy account number">
+                      <span className="profile-bank-detail-label">
+                        <i className="far fa-id-card" aria-hidden="true" /> Account No.
+                        <i className={copiedField === 'number' ? 'fas fa-check' : 'far fa-copy'} aria-hidden="true" />
+                      </span>
+                      <strong>{currentUser.virtualAccount.virtual_account_number}</strong>
+                    </button>
+                    </CopyToClipboard>
+                  </div>
+                  <div className="profile-bank-details-divider" />
+                  <CopyToClipboard
+                    text={currentUser?.virtualAccount?.account_name || currentUser?.fullName || 'Kuku Data'}
+                    onCopy={() => showCopiedField('name')}
+                  >
+                  <button type="button" className="profile-bank-account-name" aria-label="Copy account name">
+                    <div>
+                      <span className="profile-bank-detail-label"><i className="far fa-id-badge" aria-hidden="true" /> Account Name</span>
+                      <strong>{currentUser?.virtualAccount?.account_name || currentUser?.fullName || 'Kuku Data'}</strong>
+                    </div>
+                    <span className="profile-copy-account">
+                      <i className={copiedField === 'name' ? 'fas fa-check' : 'far fa-copy'} aria-hidden="true" />
+                      {copiedField === 'name' ? 'Copied' : 'Copy'}
+                    </span>
+                  </button>
+                  </CopyToClipboard>
+                </div>
+                <div className="profile-account-benefits">
+                  <span>0% Transfer Fee</span>
+                  <span>Instant Settlement</span>
+                  <span>Auto-Confirmed</span>
+                </div>
+                <div className="profile-account-notice">
+                  <i className="fas fa-check" aria-hidden="true" />
+                  <span>Transfer with 0% fees. Your wallet updates automatically after payment confirmation.</span>
+                </div>
+              </>
+            ) : (
+              <div className="profile-account-empty">
+                <p>No personal virtual account yet. Retry provisioning to prepare your funding account.</p>
+                <Button className="profile-copy-account" onClick={retryVirtualAccountProvision}>
+                  Retry Provisioning
                 </Button>
               </div>
-            </CardBody>
-          </Card>
-        </Col>
-      </Row>
+            )}
+          </CardBody>
+        </Card>
+
+        <Card className="profile-dashboard-actions">
+          <CardBody className="profile-card-body">
+            <div className="profile-section-heading">
+              <i className="fas fa-shield-alt" aria-hidden="true" />
+              <div>
+                <h2 className="profile-section-title">Security &amp; Quick Actions</h2>
+                <p>Manage security settings &amp; account access</p>
+              </div>
+            </div>
+            <div className="profile-quick-actions">
+              {currentUser.authType === 'email' && (
+                <Button
+                  className="profile-quick-action-btn profile-action-password"
+                  onClick={() => navigate('/forgot-password')}
+                >
+                  <span className="profile-action-icon profile-icon-password">
+                    <i className="fas fa-lock" aria-hidden="true" />
+                  </span>
+                  <span className="profile-quick-action-copy">
+                    <strong>Reset Password</strong>
+                    <small>Update your account login password</small>
+                  </span>
+                  <i className="fas fa-chevron-right" aria-hidden="true" />
+                </Button>
+              )}
+              <Button
+                className="profile-quick-action-btn profile-action-pin"
+                onClick={() => setChangePinModalOpen(true)}
+              >
+                <span className="profile-action-icon profile-icon-pin">
+                  <i className="fas fa-key" aria-hidden="true" />
+                </span>
+                <span className="profile-quick-action-copy">
+                  <strong>Change Transaction PIN</strong>
+                  <small>Update your 4-digit transfer PIN</small>
+                </span>
+                <i className="fas fa-chevron-right" aria-hidden="true" />
+              </Button>
+              <Button
+                className="profile-quick-action-btn profile-action-forgot"
+                onClick={() => navigate('/forgot-pin')}
+              >
+                <span className="profile-action-icon profile-icon-forgot">
+                  <i className="fas fa-lock" aria-hidden="true" />
+                </span>
+                <span className="profile-quick-action-copy">
+                  <strong>Forgot Transaction PIN</strong>
+                  <small>Recover or reset your forgotten PIN</small>
+                </span>
+                <i className="fas fa-chevron-right" aria-hidden="true" />
+              </Button>
+              <div
+                className="profile-quick-action-btn profile-action-biometric"
+                role="group"
+                aria-disabled="true"
+                aria-label="Fingerprint Purchase is available in the mobile app"
+                title="Fingerprint purchase is available in the Kuku Data mobile app"
+              >
+                <span className="profile-action-icon profile-icon-biometric">
+                  <i className="fas fa-fingerprint" aria-hidden="true" />
+                </span>
+                <span className="profile-quick-action-copy">
+                  <strong>Fingerprint Purchase</strong>
+                  <small>Authenticate using biometric ID in the mobile app</small>
+                </span>
+                <span className="profile-bio-switch" aria-hidden="true"><span /></span>
+              </div>
+              <Button
+                className="profile-quick-action-btn profile-action-logout"
+                onClick={signout}
+              >
+                <i className="fas fa-sign-out-alt" aria-hidden="true" />
+                <span>Log Out</span>
+                <i className="fas fa-chevron-right" aria-hidden="true" />
+              </Button>
+            </div>
+          </CardBody>
+        </Card>
+      </div>
 
       {/* Modals */}
       {currentUser && (

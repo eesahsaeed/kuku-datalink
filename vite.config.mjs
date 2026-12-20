@@ -25,6 +25,11 @@ const proxyBackendTarget =
 // https://vitejs.dev/config/
 export default defineConfig({
   publicDir: 'src/app/assets',
+  define: {
+    'import.meta.env.ERUDA_LOAD': JSON.stringify(
+      process.env.ERUDA_LOAD || 'false'
+    ),
+  },
   plugins: [
     tailwindcss(),
     react({

@@ -155,6 +155,7 @@ export const TransactionPinFields = React.forwardRef(function TransactionPinFiel
         disabled={loading}
         length={pinLength}
         onComplete={handleConfirm}
+        error={Boolean(error || showExternalError)}
       />
       {error || (showExternalError ? errorMessage : '') ? (
         <div className="text-danger small mt-3 text-center">

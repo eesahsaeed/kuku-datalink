@@ -572,3 +572,30 @@
     font-size: 9px;
   }
 }
+
+.home-plan-filter {
+  min-width: 0;
+}
+
+.home-duration-filter {
+  width: 100%;
+  min-width: 0;
+  max-width: 100%;
+  flex-wrap: nowrap;
+  overflow-x: auto;
+  overflow-y: hidden;
+  overscroll-behavior-x: contain;
+  -webkit-overflow-scrolling: touch;
+  scrollbar-width: thin;
+}
+
+.home-duration-filter-button {
+  flex: 0 0 auto;
+  white-space: nowrap;
+}
+
+.home-duration-filter-button small {
+  flex: 0 0 auto;
+  white-space: nowrap;
+  line-height: 1.2;
+}

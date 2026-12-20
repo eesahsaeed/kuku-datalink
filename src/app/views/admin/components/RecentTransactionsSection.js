@@ -100,7 +100,15 @@ const getStatusBadgeColor = (status = '') => {
   return 'secondary';
 };
 
-function RecentTransactionsSection() {
+const normalizeStatusFilter = (status = '') => {
+  const normalized = String(status || '').trim().toLowerCase();
+  if (['success', 'successful', 'completed'].includes(normalized)) return 'success';
+  if (['failed', 'failure', 'error'].includes(normalized)) return 'failed';
+  if (['pending', 'processing', 'queued'].includes(normalized)) return 'pending';
+  return normalized;
+};
+
+function RecentTransactionsSection({ webhookLogs = [] }) {
   const [transactions, setTransactions] = useState([]);
   const [summary, setSummary] = useState(buildDefaultSummary());
   const [pagination, setPagination] = useState({
@@ -115,7 +123,16 @@ function RecentTransactionsSection() {
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState('');
+  const [activeFeed, setActiveFeed] = useState('transactions');
+  const [statusFilter, setStatusFilter] = useState('all');
   const hasLoadedOnceRef = useRef(false);
+
+  const visibleTransactions = useMemo(
+    () => statusFilter === 'all'
+      ? transactions
+      : transactions.filter((transaction) => normalizeStatusFilter(transaction.status) === statusFilter),
+    [statusFilter, transactions]
+  );
 
   const totalPages = useMemo(() => {
     const total = toSafeNumber(pagination.total, 0);
@@ -124,10 +141,13 @@ function RecentTransactionsSection() {
   }, [pagination.limit, pagination.total, pageSize]);
 
   const loadTransactions = useCallback(
-    async ({ page: nextPage = 1, limit = 10, days: nextDays = 30 } = {}) => {
+    async ({ page: nextPage = 1, limit = 10, days: nextDays = 30, status: nextStatus = 'all' } = {}) => {
       const safePage = Math.max(1, toSafeNumber(nextPage, 1));
       const safeLimit = Math.min(Math.max(toSafeNumber(limit, 10), 5), 50);
       const safeDays = Math.min(Math.max(toSafeNumber(nextDays, 30), 1), 30);
+      const safeStatus = ['all', 'success', 'pending', 'failed'].includes(String(nextStatus))
+        ? String(nextStatus)
+        : 'all';
       const skip = (safePage - 1) * safeLimit;
 
       if (!hasLoadedOnceRef.current) {
@@ -153,6 +173,7 @@ function RecentTransactionsSection() {
             limit: safeLimit,
             skip,
             days: safeDays,
+            status: safeStatus,
           },
         });
 
@@ -187,8 +208,8 @@ function RecentTransactionsSection() {
   );
 
   useEffect(() => {
-    loadTransactions({ page, limit: pageSize, days });
-  }, [days, loadTransactions, page, pageSize]);
+    loadTransactions({ page, limit: pageSize, days, status: statusFilter });
+  }, [days, loadTransactions, page, pageSize, statusFilter]);
 
   const summaryBadges = [
     ['Total Transactions', summary.totalTransactions],
@@ -206,7 +227,7 @@ function RecentTransactionsSection() {
             Recent Transactions
           </CardTitle>
           <div className="text-muted">
-            Paginated view of the latest successful data and airtime transactions.
+            Filter transaction status or switch to recent provider webhook logs.
           </div>
         </div>
         <div className="d-flex flex-wrap gap-2 align-items-center">
@@ -241,7 +262,7 @@ function RecentTransactionsSection() {
           <Button
             color="secondary"
             outline
-            onClick={() => loadTransactions({ page, limit: pageSize, days })}
+            onClick={() => loadTransactions({ page, limit: pageSize, days, status: statusFilter })}
             disabled={loading || refreshing}
           >
             {refreshing ? 'Refreshing...' : 'Refresh'}
@@ -250,13 +271,78 @@ function RecentTransactionsSection() {
       </CardHeader>
 
       <CardBody>
+        <div className="recent-feed-toolbar">
+          <div className="recent-feed-tabs" role="tablist" aria-label="Activity feed">
+            <button
+              type="button"
+              role="tab"
+              className={activeFeed === 'transactions' ? 'is-active' : ''}
+              aria-selected={activeFeed === 'transactions'}
+              onClick={() => setActiveFeed('transactions')}
+            >
+              Transactions
+            </button>
+            <button
+              type="button"
+              role="tab"
+              className={activeFeed === 'webhooks' ? 'is-active' : ''}
+              aria-selected={activeFeed === 'webhooks'}
+              onClick={() => setActiveFeed('webhooks')}
+            >
+              Webhook Logs <span>{webhookLogs.length}</span>
+            </button>
+          </div>
+          {activeFeed === 'transactions' ? (
+            <div className="recent-status-filters" aria-label="Filter transactions by status">
+              {[
+                ['all', 'All'],
+                ['success', 'Success'],
+                ['pending', 'Pending'],
+                ['failed', 'Failed'],
+              ].map(([key, label]) => (
+                <button
+                  type="button"
+                  key={key}
+                  className={statusFilter === key ? 'is-active' : ''}
+                  aria-pressed={statusFilter === key}
+                  onClick={() => {
+                    setPage(1);
+                    setStatusFilter(key);
+                  }}
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
+          ) : null}
+        </div>
+
         {error ? (
           <Alert color="danger" className="mb-3">
             {error}
           </Alert>
         ) : null}
 
-        {loading ? (
+        {activeFeed === 'webhooks' ? (
+          <div className="webhook-feed-list">
+            {webhookLogs.length ? webhookLogs.map((item, index) => (
+              <article className="webhook-feed-row" key={item.id || item.reference || `webhook-${index}`}>
+                <div className="webhook-feed-main">
+                  <strong>{item.reference || 'Wallet funding event'}</strong>
+                  <span>{item.customerEmail || 'Wallet funding'} • {formatDateTime(item.processedAt || item.createdAt)}</span>
+                </div>
+                <div className="webhook-feed-amounts">
+                  <span>Gross <strong>{formatNGN(item.grossAmount || 0)}</strong></span>
+                  <span>Fee <strong>{formatNGN(item.feeAmount || 0)}</strong></span>
+                  <span>Net <strong>{formatNGN(item.netAmount || 0)}</strong></span>
+                </div>
+                <Badge color={getStatusBadgeColor(item.status || 'success')} pill>
+                  {String(item.status || 'processed')}
+                </Badge>
+              </article>
+            )) : <div className="recent-feed-empty">No webhook logs yet.</div>}
+          </div>
+        ) : loading ? (
           <div className="text-center py-5">
             <Spinner />
             <div className="mt-2 text-muted">Loading transactions...</div>
@@ -274,7 +360,7 @@ function RecentTransactionsSection() {
               ))}
             </div>
 
-            <div className="table-responsive">
+            <div className="table-responsive recent-transaction-desktop">
               <Table hover className="mb-0 align-middle">
                 <thead>
                   <tr>
@@ -291,14 +377,14 @@ function RecentTransactionsSection() {
                   </tr>
                 </thead>
                 <tbody>
-                  {transactions.length === 0 ? (
+                  {visibleTransactions.length === 0 ? (
                     <tr>
                       <td colSpan={10} className="text-center text-muted py-4">
-                        No transactions found for the selected window.
+                        No {statusFilter === 'all' ? '' : `${statusFilter} `}transactions found for the selected window.
                       </td>
                     </tr>
                   ) : (
-                    transactions.map((transaction) => {
+                    visibleTransactions.map((transaction) => {
                       const status = String(transaction.status || 'pending');
                       const userLabel = getUserLabel(transaction);
                       const packageLabel = String(transaction.package_name || transaction.package_code || 'N/A').trim();
@@ -343,6 +429,30 @@ function RecentTransactionsSection() {
                   )}
                 </tbody>
               </Table>
+            </div>
+
+            <div className="recent-transaction-mobile">
+              {visibleTransactions.length ? visibleTransactions.map((transaction) => {
+                const status = String(transaction.status || 'pending');
+                const amount = toSafeNumber(transaction.amount, 0);
+                const gain = toSafeNumber(transaction.pricing?.gain, 0);
+                return (
+                  <article className="recent-transaction-mobile-row" key={String(transaction._id || transaction.reference || `${transaction.createdAt}-${amount}`)}>
+                    <div className="recent-transaction-mobile-heading">
+                      <strong>{String(transaction.package_name || transaction.package_code || transaction.type || 'Transaction').trim()}</strong>
+                      <Badge color={getStatusBadgeColor(status)} pill>{status}</Badge>
+                    </div>
+                    <div className="recent-transaction-mobile-meta">
+                      {getUserLabel(transaction)} • {formatDateTime(transaction.createdAt || transaction.completedAt)}
+                    </div>
+                    <div className="recent-transaction-mobile-footer">
+                      <span>{formatNGN(amount)}</span>
+                      <span className={gain >= 0 ? 'text-success' : 'text-danger'}>Gain {formatNGN(gain)}</span>
+                    </div>
+                    <div className="recent-transaction-mobile-reference">{String(transaction.reference || 'No reference').trim()}</div>
+                  </article>
+                );
+              }) : <div className="recent-feed-empty">No {statusFilter === 'all' ? '' : `${statusFilter} `}transactions found for the selected window.</div>}
             </div>
 
             <div className="d-flex flex-wrap justify-content-between align-items-center gap-3 mt-3">

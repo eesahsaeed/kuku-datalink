@@ -2823,6 +2823,18 @@ router.get(
       const limit = Math.min(Math.max(parseInt(req.query.limit) || 10, 5), 50);
       const skip = parseInt(req.query.skip) || 0;
       const daysAgo = Math.min(Math.max(parseInt(req.query.days) || 7, 1), 30);
+      const requestedStatus = String(req.query.status || 'success')
+        .trim()
+        .toLowerCase();
+      const statusGroups = {
+        success: ['success', 'successful', 'completed'],
+        pending: ['pending', 'processing', 'queued'],
+        failed: ['failed', 'failure', 'error'],
+      };
+      const statusValues =
+        req.query.status === undefined
+          ? ['success']
+          : statusGroups[requestedStatus] || ['success'];
 
       const dateFilter = {
         createdAt: {
@@ -2831,7 +2843,7 @@ router.get(
       };
 
       const query = {
-        status: 'success',
+        ...(requestedStatus === 'all' ? {} : { status: { $in: statusValues } }),
         type: { $in: ['data', 'airtime'] },
         ...dateFilter,
       };

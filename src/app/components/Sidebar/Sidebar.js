@@ -1,12 +1,110 @@
 import React from 'react';
 import PropTypes from 'prop-types';
+import axios from 'axios';
 import { Link, NavLink } from 'react-router-dom';
-import { getUser } from '../../../lib/helper';
+import { getUser, networkTimeout } from '../../../lib/helper';
+import { useSocket } from 'contexts/SocketContext';
 import { isPrimaryAdminUser } from '../../utils/adminAccess';
+
+const getInitialWalletBalance = (user) => {
+  const balance = user?.wallet?.balance ?? user?.walletBalance ?? user?.balance;
+  return balance !== undefined && balance !== null && Number.isFinite(Number(balance))
+    ? Number(balance)
+    : null;
+};
+
+const formatWalletBalance = (amount) =>
+  new Intl.NumberFormat('en-NG', {
+    style: 'currency',
+    currency: 'NGN',
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2,
+  }).format(Number(amount || 0));
+
+const iconNamesByClass = {
+  'fa-house': 'dashboard',
+  'fa-wallet': 'wallet',
+  'fa-credit-card': 'wallet',
+  'fa-user': 'user',
+  'fa-headset': 'support',
+  'fa-message': 'support',
+  'fa-ticket': 'support',
+  'fa-gear': 'settings',
+  'fa-clock-rotate-left': 'history',
+};
+
+export function KukuSidebarIcon({ name, size = 16, className = 'kuku-sidebar-icon' }) {
+  const icon = {
+    dashboard: (
+      <>
+        <rect x="3.5" y="3.5" width="6.5" height="6.5" rx="1.4" />
+        <rect x="14" y="3.5" width="6.5" height="6.5" rx="1.4" />
+        <rect x="3.5" y="14" width="6.5" height="6.5" rx="1.4" />
+        <rect x="14" y="14" width="6.5" height="6.5" rx="1.4" />
+      </>
+    ),
+    wallet: (
+      <>
+        <rect x="3.5" y="5.5" width="17" height="13" rx="2" />
+        <path d="M3.5 9.5h17M7 14h3" />
+      </>
+    ),
+    user: (
+      <>
+        <circle cx="12" cy="8" r="3.5" />
+        <path d="M4.5 20a7.5 7.5 0 0 1 15 0" />
+      </>
+    ),
+    support: (
+      <>
+        <path d="M5.5 4.5h13a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2h-7l-5 3v-3h-1a2 2 0 0 1-2-2v-9a2 2 0 0 1 2-2Z" />
+        <path d="M8 10h.01M12 10h.01M16 10h.01" />
+      </>
+    ),
+    history: (
+      <>
+        <path d="M4 8a8 8 0 1 1-1 5" />
+        <path d="M3 4v5h5M12 8v4l3 2" />
+      </>
+    ),
+    settings: (
+      <>
+        <circle cx="12" cy="12" r="3" />
+        <path d="m19.4 15 .1.1a1.7 1.7 0 0 1-2.4 2.4l-.1-.1a1.7 1.7 0 0 0-2.9 1.2v.2a1.7 1.7 0 0 1-3.4 0v-.2a1.7 1.7 0 0 0-2.9-1.2l-.1.1a1.7 1.7 0 1 1-2.4-2.4l.1-.1a1.7 1.7 0 0 0-1.2-2.9H4a1.7 1.7 0 0 1 0-3.4h.2a1.7 1.7 0 0 0 1.2-2.9l-.1-.1a1.7 1.7 0 1 1 2.4-2.4l.1.1a1.7 1.7 0 0 0 2.9-1.2V4a1.7 1.7 0 0 1 3.4 0v.2a1.7 1.7 0 0 0 2.9 1.2l.1-.1a1.7 1.7 0 1 1 2.4 2.4l-.1.1a1.7 1.7 0 0 0 1.2 2.9h.2a1.7 1.7 0 0 1 0 3.4h-.2a1.7 1.7 0 0 0-1.2 2.9Z" />
+      </>
+    ),
+  }[name];
+
+  return (
+    <svg
+      className={className}
+      width={size}
+      height={size}
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.7"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+      focusable="false"
+    >
+      {icon || null}
+    </svg>
+  );
+}
 
 function Sidebar({ routes = [], logo, toggleSidebar, showWallet = true }) {
   const user = getUser();
+  const socket = useSocket();
+  const userId = String(user?._id || user?.id || '').trim();
+  const token = user?.token || '';
   const isAuthenticated = Boolean(user?.isAuthenticated && user?.token);
+  const [walletBalance, setWalletBalance] = React.useState(() =>
+    getInitialWalletBalance(user)
+  );
+  const [walletBalanceLoading, setWalletBalanceLoading] = React.useState(false);
+  const walletEventVersionRef = React.useRef(0);
 
   const visibleRoutes = routes.filter((route) => {
     if (route.redirect || route.showInSidebar === false) return false;
@@ -23,29 +121,82 @@ function Sidebar({ routes = [], logo, toggleSidebar, showWallet = true }) {
     }
   };
 
+  React.useEffect(() => {
+    if (!showWallet || !isAuthenticated || !token) return undefined;
+
+    let isMounted = true;
+    const eventVersionAtRequest = walletEventVersionRef.current;
+    setWalletBalanceLoading(true);
+
+    axios
+      .get('/api/wallet/me', {
+        headers: { Authorization: `Bearer ${token}` },
+        timeout: networkTimeout,
+      })
+      .then((response) => {
+        const rawBalance = response?.data?.wallet?.balance;
+        const nextBalance = Number(rawBalance);
+        if (
+          isMounted &&
+          eventVersionAtRequest === walletEventVersionRef.current &&
+          response?.data?.success &&
+          rawBalance !== null &&
+          rawBalance !== undefined &&
+          Number.isFinite(nextBalance)
+        ) {
+          setWalletBalance(nextBalance);
+        }
+      })
+      .catch(() => {
+        // Wallet details can still be opened from the Wallet page.
+      })
+      .finally(() => {
+        if (isMounted) setWalletBalanceLoading(false);
+      });
+
+    return () => {
+      isMounted = false;
+    };
+  }, [isAuthenticated, showWallet, token, userId]);
+
+  React.useEffect(() => {
+    if (!showWallet || !isAuthenticated || !token || !socket) return undefined;
+
+    const handleWalletUpdated = (data = {}) => {
+      const eventUserId = String(data.userId || data.user?._id || data.user?.id || '').trim();
+      const amount = Number(data.amount);
+      if (
+        !userId ||
+        !eventUserId ||
+        eventUserId !== userId ||
+        !Number.isFinite(amount) ||
+        amount <= 0
+      ) return;
+
+      const status = String(data.status || '').toLowerCase().trim();
+      const isSuccess =
+        status.includes('success') ||
+        status === 'succeeded' ||
+        status === 'completed' ||
+        data.success === true;
+      if (!isSuccess) return;
+
+      const observedBalance = Number(data.newBalance);
+      walletEventVersionRef.current += 1;
+      setWalletBalance((previousBalance) =>
+        data.newBalance != null && Number.isFinite(observedBalance)
+          ? observedBalance
+          : Number(previousBalance || 0) + amount
+      );
+      setWalletBalanceLoading(false);
+    };
+
+    socket.on('wallet:updated', handleWalletUpdated);
+    return () => socket.off('wallet:updated', handleWalletUpdated);
+  }, [isAuthenticated, showWallet, socket, token, userId]);
+
   return (
     <>
-      <style>{`
-        .kuku-layout-sidebar{position:sticky;top:0;z-index:20;display:flex;flex:0 0 236px;flex-direction:column;width:236px;height:100vh;min-height:100vh;padding:24px 14px 16px;overflow-y:auto;background:linear-gradient(180deg,#111f3d 0%,#0d1932 100%);color:#fff;transition:transform .2s ease}
-        .kuku-sidebar-brand{display:flex;align-items:center;gap:10px;margin:0 6px 30px;color:#fff;text-decoration:none;font-size:14px;font-weight:800;letter-spacing:.04em}
-        .kuku-sidebar-brand-mark{display:grid;width:30px;height:30px;flex:0 0 30px;place-items:center;overflow:hidden;border-radius:50%;background:linear-gradient(135deg,#57b8ff,#463bd2)}
-        .kuku-sidebar-brand-mark img{width:100%;height:100%;object-fit:cover}
-        .kuku-sidebar-brand-text span{color:#71a8ff}
-        .kuku-sidebar-nav{display:grid;gap:5px;margin:0;padding:0;list-style:none}
-        .kuku-sidebar-link{display:flex;align-items:center;gap:12px;min-height:42px;padding:10px 12px;border-radius:9px;color:#c4ccdb;text-decoration:none;font-size:13px;transition:background .15s ease,color .15s ease}
-        .kuku-sidebar-link:hover,.kuku-sidebar-link.active{background:#233c70;color:#fff}
-        .kuku-sidebar-link i{width:16px;text-align:center;font-size:14px}
-        .kuku-sidebar-spacer{flex:1 0 18px}
-        .kuku-sidebar-wallet{margin:16px 0 12px;padding:13px 11px;border:1px solid #304466;border-radius:10px;background:#182b50;color:#bdc9db;font-size:11px}
-        .kuku-sidebar-wallet strong{display:block;margin:5px 0 11px;color:#fff;font-size:17px;letter-spacing:-.02em}
-        .kuku-sidebar-fund{display:block;width:100%;padding:8px 10px;border:1px solid #405d91;border-radius:7px;background:#213d70;color:#fff;text-align:center;text-decoration:none;font-size:11px;font-weight:700}
-        .kuku-sidebar-fund:hover{background:#2b4c86;color:#fff}
-        .kuku-sidebar-support{padding:12px;border:1px solid #2d4265;border-radius:9px;color:#b6c2d6;font-size:10px;line-height:1.65}
-        .kuku-sidebar-support strong{display:block;color:#fff;font-size:11px}
-        .kuku-sidebar-support a{color:#bfd2ff;text-decoration:none}
-        .kuku-sidebar-backdrop{display:none}
-        @media(max-width:991px){.kuku-layout-sidebar{position:fixed;left:0;top:0;height:100dvh;min-height:100dvh;transform:translateX(-102%)}html.nav-open .kuku-layout-sidebar{transform:translateX(0)}.kuku-sidebar-backdrop{position:fixed;inset:0;z-index:19;display:none;border:0;background:rgba(8,17,34,.42)}html.nav-open .kuku-sidebar-backdrop{display:block}}
-      `}</style>
       <button
         type="button"
         className="kuku-sidebar-backdrop"
@@ -76,8 +227,17 @@ function Sidebar({ routes = [], logo, toggleSidebar, showWallet = true }) {
                     }
                     onClick={closeOnNavigation}
                   >
-                    <i className={route.icon} aria-hidden="true" />
+                    {iconNamesByClass[String(route.icon || '').split(' ').pop()] ? (
+                      <KukuSidebarIcon
+                        name={iconNamesByClass[String(route.icon || '').split(' ').pop()]}
+                      />
+                    ) : (
+                      <i className={route.icon} aria-hidden="true" />
+                    )}
                     <span>{route.rtlName || route.name}</span>
+                    {route.badge ? (
+                      <span className="kuku-sidebar-link-badge">{route.badge}</span>
+                    ) : null}
                   </NavLink>
                 </li>
               );
@@ -89,13 +249,21 @@ function Sidebar({ routes = [], logo, toggleSidebar, showWallet = true }) {
         {showWallet && isAuthenticated ? (
           <section className="kuku-sidebar-wallet" aria-label="Wallet balance">
             <span>Wallet Balance</span>
-            <strong>₦12,450.00</strong>
+            <strong aria-live="polite">
+              {walletBalance !== null
+                ? formatWalletBalance(walletBalance)
+                : walletBalanceLoading
+                  ? 'Loading balance…'
+                  : 'Unavailable'}
+            </strong>
             <Link
               className="kuku-sidebar-fund"
               to="/wallet"
+              aria-label="Fund wallet"
               onClick={closeOnNavigation}
             >
-              + Fund Wallet
+              <i className="fas fa-plus" aria-hidden="true" />
+              <span>Fund Wallet</span>
             </Link>
           </section>
         ) : null}

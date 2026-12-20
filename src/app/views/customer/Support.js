@@ -1329,7 +1329,7 @@ const Support = () => {
   };
 
   return (
-    <div className="content">
+    <div className="content support-dashboard">
       {selectedTicket ? (
         <Row>
           <Col lg="12">

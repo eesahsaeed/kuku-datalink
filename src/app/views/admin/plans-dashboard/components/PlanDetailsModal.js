@@ -42,66 +42,6 @@ const INITIAL_FORM_STATE = {
   exclude: false,
 };
 
-const MODAL_LOCAL_STYLES = `
-  .plan-editor-scope,
-  .plan-editor-scope * {
-    box-shadow: none !important;
-  }
-  .plan-editor-scope .plan-styled-field {
-    width: 100%;
-    max-width: 100%;
-    min-width: 0;
-    box-sizing: border-box;
-    border: 1px solid #e2e8f0 !important;
-    border-radius: 0.5rem !important;
-    padding: 0.5rem 0.75rem !important;
-    font-size: 0.9rem !important;
-    line-height: 1.35 !important;
-    color: #0f172a !important;
-    background-color: #ffffff !important;
-    opacity: 1 !important;
-    -webkit-text-fill-color: #0f172a !important;
-  }
-  .plan-editor-scope .plan-styled-field:focus {
-    outline: none !important;
-    border-color: #cbd5e1 !important;
-  }
-  .plan-editor-scope .plan-styled-field:disabled,
-  .plan-editor-scope .plan-styled-field[disabled] {
-    color: #334155 !important;
-    -webkit-text-fill-color: #334155 !important;
-    background-color: #f8fafc !important;
-    border-color: #e2e8f0 !important;
-    opacity: 1 !important;
-    cursor: not-allowed;
-  }
-  .plan-editor-scope .plan-styled-field.has-leading-icon {
-    padding-left: 2.25rem !important;
-  }
-  .plan-editor-scope .plan-styled-field.has-lock-icon {
-    padding-right: 2.25rem !important;
-  }
-
-  .plan-editor-scope .plan-amount-field,
-  .plan-editor-scope .plan-amount-field input,
-  .plan-editor-scope .plan-amount-field .form-control,
-  .plan-editor-scope .plan-amount-field .input-group {
-    width: 100% !important;
-    max-width: 100% !important;
-    min-width: 0 !important;
-    box-sizing: border-box !important;
-  }
-  .plan-editor-scope .plan-amount-field input,
-  .plan-editor-scope .plan-amount-field .form-control {
-    width: 100% !important;
-    border: 1px solid #e2e8f0 !important;
-    border-radius: 0.5rem !important;
-    padding: 0.5rem 0.75rem !important;
-    font-size: 0.92rem !important;
-    line-height: 1.35 !important;
-  }
-`;
-
 function TrashIcon({ size = 15 }) {
   return (
     <svg
@@ -633,7 +573,6 @@ export function PlanDetailsContent({
         overflowX: 'hidden',
       }}
     >
-      <style>{MODAL_LOCAL_STYLES}</style>
 
       {/* Fixed Sticky Header */}
       <div

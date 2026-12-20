@@ -54,7 +54,7 @@ function CustomerNavbar(props) {
   const canAccessAdmin = hasAdminDashboardAccess(user);
   const navigate = useNavigate();
   const location = useLocation();
-  const pageTitle = props.brandText || 'Dashboard';
+  const pageTitle = props.brandText || 'Home';
   const [isNotificationMenuOpen, setIsNotificationMenuOpen] =
     React.useState(false);
   const [isGuestMenuOpen, setIsGuestMenuOpen] = React.useState(false);
@@ -124,44 +124,6 @@ function CustomerNavbar(props) {
 
   return (
     <>
-      <style>{`
-        .kuku-layout-shell{display:flex;min-height:100vh;background:#f4f7fb;color:#172238;font-family:Inter,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}
-        .kuku-layout-shell,.kuku-layout-shell *{box-sizing:border-box}
-        .kuku-main-panel{display:flex;flex:1;flex-direction:column;min-width:0;min-height:100vh}
-        .kuku-layout-content{flex:1;min-width:0;padding:24px 28px 28px}
-        .kuku-layout-navbar{position:sticky;top:0;z-index:10;display:flex;align-items:center;justify-content:space-between;gap:16px;min-height:82px;padding:12px 28px;border-bottom:1px solid #e2e7ef;background:#fff}
-        .kuku-navbar-heading{display:flex;align-items:center;gap:12px;min-width:0}
-        .kuku-navbar-menu{display:none;align-items:center;justify-content:center;width:36px;height:36px;border:1px solid #e0e6ef;border-radius:8px;background:#fff;color:#34445f;font-size:17px}
-        .kuku-guest-menu-trigger,.kuku-guest-brand{display:none}
-        .kuku-guest-brand{align-items:center;gap:8px;color:#172238;text-decoration:none;font-size:12px;font-weight:800;letter-spacing:.03em;white-space:nowrap}
-        .kuku-guest-brand-mark{display:grid;width:25px;height:25px;place-items:center;overflow:hidden;border-radius:50%;background:linear-gradient(135deg,#57b8ff,#463bd2)}
-        .kuku-guest-brand-mark img{width:100%;height:100%;object-fit:cover}
-        .kuku-guest-brand-text span{color:#2563eb}
-        .kuku-guest-menu-panel{position:absolute;top:calc(100% + 5px);left:12px;z-index:12;display:grid;min-width:180px;gap:2px;padding:7px;border:1px solid #e2e8f0;border-radius:10px;background:#fff;box-shadow:0 12px 28px rgba(15,23,42,.14)}
-        .kuku-guest-menu-panel a{padding:9px 10px;border-radius:7px;color:#334155;text-decoration:none;font-size:12px;font-weight:600}
-        .kuku-guest-menu-panel a:hover{background:#eff6ff;color:#1d4ed8}
-        .kuku-navbar-title{margin:0;color:#172238;font-size:18px;font-weight:750;line-height:1.2}
-        .kuku-navbar-breadcrumb{margin-top:4px;color:#78849a;font-size:11px}
-        .kuku-navbar-actions{display:flex;align-items:center;gap:12px;margin-left:auto}
-        .customer-navbar-profile-cluster{display:flex;align-items:center;gap:12px}
-        .kuku-layout-navbar .navbar-action-trigger{position:relative;display:flex;align-items:center;justify-content:center;min-width:40px;min-height:40px;border:0;border-radius:12px;background:transparent;color:#334155;box-shadow:none;transition:color .16s ease,transform .16s ease}
-        .kuku-layout-navbar .navbar-action-trigger:hover{transform:translateY(-1px);border:0;background:transparent;color:#1d4ed8;box-shadow:none}
-        .kuku-layout-navbar .navbar-action-trigger:focus-visible{outline:2px solid rgba(37,99,235,.6);outline-offset:2px;border:0;background:transparent;box-shadow:none}
-        .kuku-layout-navbar .navbar-action-trigger[aria-expanded="true"]{border:0;background:transparent;color:#1d4ed8;box-shadow:none}
-        .kuku-layout-navbar .navbar-notification-trigger{width:40px;height:40px;padding:0;font-size:17px}
-        .kuku-layout-navbar .navbar-notification-trigger .large-bell{color:#334155!important;font-size:17px!important}
-        .kuku-layout-navbar .navbar-avatar-container{flex:0 0 auto;gap:8px;padding:3px 9px 3px 4px;overflow:visible;border-radius:999px;-webkit-tap-highlight-color:transparent}
-        .kuku-layout-navbar .navbar-avatar-container,.kuku-layout-navbar .navbar-avatar-container:hover,.kuku-layout-navbar .navbar-avatar-container:active,.kuku-layout-navbar .navbar-avatar-container[aria-expanded="true"]{border:0!important;background:transparent!important;box-shadow:none!important}
-        .kuku-layout-navbar .navbar-name-avatar{display:grid;flex:0 0 34px;width:34px;height:34px;aspect-ratio:1;margin:0;place-items:center;overflow:hidden;border:2px solid #fff;border-radius:50%!important;background:#dbeafe!important;background-clip:padding-box;color:#1e3a8a;font-size:12px;font-weight:800;box-shadow:0 0 0 1px #b7c8de,0 2px 5px rgba(15,23,42,.16)}
-        .kuku-layout-navbar .navbar-avatar-container:focus-visible{outline:none;outline-offset:0}
-        .kuku-layout-navbar .navbar-avatar-container:focus-visible .navbar-name-avatar{box-shadow:0 0 0 3px rgba(37,99,235,.24),0 2px 5px rgba(15,23,42,.16)}
-        .kuku-layout-navbar .navbar-menu-chevron{color:#64748b;font-size:10px}
-        .kuku-layout-navbar .customer-navbar-cta{display:inline-flex;align-items:center;gap:7px;min-height:36px;border-radius:8px;padding:8px 13px;font-size:12px;font-weight:700}
-        .kuku-layout-navbar .customer-navbar-cta-secondary{border:1px solid #d5deeb;background:#fff;color:#1c2b46}
-        .kuku-layout-navbar .customer-navbar-cta-primary{border:1px solid #2458dc;background:#2458dc;color:#fff}
-        @media(max-width:991px){.kuku-layout-content{padding:20px}.kuku-layout-navbar{min-height:72px;padding:10px 20px}.kuku-navbar-menu{display:inline-flex}}
-        @media(max-width:600px){.kuku-layout-navbar{min-height:58px;padding:8px 14px}.kuku-layout-content{padding:14px 14px 24px}.kuku-navbar-heading{gap:8px}.kuku-navbar-title{font-size:13px;letter-spacing:.04em;text-transform:uppercase}.kuku-navbar-breadcrumb{display:none}.kuku-navbar-actions{gap:7px}.customer-navbar-profile-cluster{gap:7px}.customer-navbar-profile-cluster .navbar-avatar-container{display:none}.kuku-layout-navbar .customer-navbar-cta{padding:8px 9px;font-size:11px}.kuku-layout-navbar .customer-navbar-cta i{display:none}.kuku-layout-navbar .navbar-action-trigger{min-height:34px}.kuku-layout-navbar .navbar-name-avatar{flex:0 0 32px;width:32px;height:32px}.kuku-layout-navbar-guest{gap:6px}.kuku-layout-navbar-guest .kuku-navbar-menu{display:inline-flex;width:32px;height:32px;flex:0 0 32px}.kuku-layout-navbar-guest .kuku-navbar-page-heading{display:none}.kuku-layout-navbar-guest .kuku-guest-menu-trigger{display:inline-flex}.kuku-layout-navbar-guest .kuku-guest-brand{display:inline-flex}.kuku-layout-navbar-guest .kuku-navbar-actions{gap:6px}.kuku-layout-navbar-guest .customer-navbar-cta{min-height:33px;padding:7px 8px;font-size:10px}}
-      `}</style>
       <header
         className={classNames('kuku-layout-navbar', {
           'kuku-layout-navbar-guest': !isAuthenticated,
@@ -456,7 +418,7 @@ function CustomerNavbar(props) {
         {!isAuthenticated && isGuestMenuOpen ? (
           <nav className="kuku-guest-menu-panel" aria-label="Guest navigation">
             <Link to="/" onClick={() => setIsGuestMenuOpen(false)}>
-              Dashboard
+              Home
             </Link>
             <Link to="/contact-us" onClick={() => setIsGuestMenuOpen(false)}>
               Contact Support

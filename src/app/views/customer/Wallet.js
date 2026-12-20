@@ -197,8 +197,8 @@ const NairaWallet = () => {
 
   return (
     <Container className="wallet-shell">
-      <Row className="justify-content-center">
-        <Col md="8" lg="6">
+      <Row className="wallet-overview-row">
+        <Col md="12" lg="8" className="wallet-overview-primary">
           <Card
             className="wallet-balance-card border-0 shadow-lg rounded-4 mb-4 text-white overflow-hidden"
           >
@@ -250,7 +250,37 @@ const NairaWallet = () => {
               </div>
             </CardBody>
           </Card>
-
+        </Col>
+        <Col md="12" lg="4" className="wallet-overview-secondary">
+          <Card className="wallet-account-summary-card border-0 shadow-sm rounded-4 h-100">
+            <CardBody className="p-4">
+              <div className="wallet-account-summary-heading">
+                <div>
+                  <h5 className="wallet-section-title mb-1">Virtual Account Details</h5>
+                  <span>Instant Funding Account</span>
+                </div>
+                <i className="fas fa-building-columns" aria-hidden="true" />
+              </div>
+              <div className="wallet-account-summary-number">
+                <span>{currentUser?.virtualAccount?.bank_name || 'Paystack Bank Partner'} · {currentUser?.fullName || 'Kuku Data'}</span>
+                <strong>{currentUser?.virtualAccount?.virtual_account_number || 'Account setup in progress'}</strong>
+                {currentUser?.virtualAccount?.virtual_account_number ? (
+                  <button type="button" onClick={() => setModalOpen(true)}>
+                    <i className="fas fa-arrow-up-right-from-square me-1" /> View Account
+                  </button>
+                ) : null}
+              </div>
+              <div className="wallet-account-benefits">
+                <span>0% Transfer Fee</span><span>Instant Credit</span><span>Auto-Confirmed</span>
+              </div>
+              <h6 className="wallet-quick-actions-title">Quick Actions</h6>
+              <button className="wallet-quick-action" onClick={() => setModalOpen(true)} type="button"><i className="fas fa-plus" /> Add Funds <i className="fas fa-arrow-right" /></button>
+              <button className="wallet-quick-action" onClick={() => navigate('/wallet#wallet-activity')} type="button"><i className="far fa-file-lines" /> Recent Activity <i className="fas fa-arrow-right" /></button>
+              <button className="wallet-quick-action" onClick={() => navigate('/profile')} type="button"><i className="fas fa-user-gear" /> Account Profile <i className="fas fa-arrow-right" /></button>
+            </CardBody>
+          </Card>
+        </Col>
+        <Col md="12" className="wallet-activity-column">
           <Card
             id="wallet-activity"
             className="wallet-section-card border-0 shadow-sm rounded-4"
