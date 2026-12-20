@@ -52,7 +52,7 @@ function ForgotPin() {
 
   const getStyles = (errorObj) => ({
     border: `1px solid ${errorObj.error ? 'red' : '#ced4da'}`,
-    borderRadius: '4px',
+    borderRadius: '7px',
   });
 
   const submit = async (event) => {
@@ -109,6 +109,14 @@ function ForgotPin() {
             title="Kuku"
             style={{ height: 50, width: 50 }}
           />
+        </Nav>
+        <Nav tag="div" className="auth-navbar-actions ml-auto">
+          <a className="customer-navbar-cta customer-navbar-cta-secondary auth-navbar-home-link" href="/">
+            <i className="fas fa-house" /> Home
+          </a>
+          <a className="customer-navbar-cta auth-navbar-page-cta" href="/signup">
+            <i className="fas fa-user-plus" /> Sign Up
+          </a>
         </Nav>
       </Navbar>
 

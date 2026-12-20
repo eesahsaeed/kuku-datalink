@@ -1,0 +1,10 @@
+<svg xmlns="http://w3.org" viewBox="0 0 24 24" width="24" height="24" fill="none">
+    <!-- Top-left stem with rounded top-right corner and angled bottom cut -->
+    <path d="M5.4 3.5H6.2C7.6 3.5 8.5 4.4 8.5 5.8V9.6L5.4 13.1V3.5Z" fill="#FFFFFF"/>
+
+    <!-- Sweeping central diagonal arm with curved lower-left base -->
+    <path d="M15.8 3.5H19.3L8.2 16.0C7.5 16.8 7.3 17.8 7.3 18.8C7.3 19.6 7.5 20.1 7.8 20.5H7.2C5.9 20.5 5.4 19.6 5.4 18.0V16.8C5.4 15.3 5.9 14.2 6.9 13.1L15.8 3.5Z" fill="#FFFFFF"/>
+
+    <!-- Bottom-right angled leg -->
+    <path d="M13.3 12.9L18.8 20.5H14.8L11.4 15.2L13.3 12.9Z" fill="#FFFFFF"/>
+</svg>

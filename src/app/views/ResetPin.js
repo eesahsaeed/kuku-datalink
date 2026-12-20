@@ -98,6 +98,14 @@ function ResetPin() {
             style={{ height: 50, width: 50 }}
           />
         </Nav>
+        <Nav tag="div" className="auth-navbar-actions ml-auto">
+          <a className="customer-navbar-cta customer-navbar-cta-secondary auth-navbar-home-link" href="/">
+            <i className="fas fa-house" /> Home
+          </a>
+          <a className="customer-navbar-cta auth-navbar-page-cta" href="/signup">
+            <i className="fas fa-user-plus" /> Sign Up
+          </a>
+        </Nav>
       </Navbar>
 
       <Container

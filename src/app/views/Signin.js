@@ -226,7 +226,7 @@ function Signin() {
 
   const getStyles = (errorObj) => ({
     border: `1px solid ${errorObj.error ? 'red' : '#ced4da'}`,
-    borderRadius: '4px',
+    borderRadius: '7px',
   });
 
   return (
@@ -287,7 +287,9 @@ function Signin() {
                 <i className="fas fa-wallet" />
                 Wallet ready
               </div>
-              <h1>Sign in and pick up right where you left off.</h1>
+              <h1>
+                <span>Sign in</span> and pick up right where you left off.
+              </h1>
               <p>
                 Access your wallet, funding account, purchases, and support
                 tools from one secure customer dashboard.
@@ -306,6 +308,11 @@ function Signin() {
                   Protected with secure sign-in and transaction PIN
                 </li>
               </ul>
+            </div>
+
+            <div className="auth-mobile-heading">
+              <h1>Sign In</h1>
+              <p>Enter your credentials to continue</p>
             </div>
 
             <Card className="auth-card">
@@ -340,6 +347,7 @@ function Signin() {
                 <Form onSubmit={submit}>
                   {/* Email Address */}
                   <FormGroup floating>
+                    <i className="fas fa-envelope auth-input-icon" aria-hidden="true" />
                     <Input
                       type="email"
                       placeholder="Email Address"
@@ -366,6 +374,7 @@ function Signin() {
 
                   {/* Password */}
                   <FormGroup floating className="position-relative">
+                    <i className="fas fa-lock auth-input-icon" aria-hidden="true" />
                     <Input
                       type={showPassword ? 'text' : 'password'}
                       placeholder="Password"
@@ -388,15 +397,10 @@ function Signin() {
                     ) : (
                       <Label>Password</Label>
                     )}
-                    <div
-                      className="eye-icon"
-                      style={{
-                        position: 'absolute',
-                        right: '15px',
-                        top: '8px',
-                        cursor: 'pointer',
-                        zIndex: 10,
-                      }}
+                    <button
+                      className="auth-password-toggle"
+                      type="button"
+                      aria-label={showPassword ? 'Hide password' : 'Show password'}
                       onClick={() => setShowPassword(!showPassword)}
                     >
                       {showPassword ? (
@@ -404,7 +408,7 @@ function Signin() {
                       ) : (
                         <AiFillEye size={22} />
                       )}
-                    </div>
+                    </button>
                   </FormGroup>
 
                   {/* Forgot Password Link */}

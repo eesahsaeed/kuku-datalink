@@ -487,11 +487,11 @@ const Profile = () => {
                 <div className="profile-detail-item">
                   <div className="profile-detail-topline">
                     <dt><i className="far fa-envelope" aria-hidden="true" /> Email Address</dt>
-                    {currentUser?.emailVerified ? (
-                      <span className="profile-detail-verified">
-                        <i className="fas fa-check-circle" aria-hidden="true" /> Verified
-                      </span>
-                    ) : null}
+                    {/*{currentUser?.emailVerified ? (*/}
+                    {/*  <span className="profile-detail-verified">*/}
+                    {/*    <i className="fas fa-check-circle" aria-hidden="true" /> Verified*/}
+                    {/*  </span>*/}
+                    {/*) : null}*/}
                   </div>
                   <dd>
                     <span>{currentUser?.emailAddress || '—'}</span>
@@ -563,7 +563,7 @@ const Profile = () => {
         </Card>
 
         <Card className="profile-dashboard-account">
-          <CardBody className="profile-card-body">
+          <div className="profile-card-body">
             <div className="profile-account-heading">
               <i className="fas fa-landmark" aria-hidden="true" />
               <h2>Wallet &amp; Virtual Account</h2>
@@ -639,11 +639,11 @@ const Profile = () => {
                 </Button>
               </div>
             )}
-          </CardBody>
+          </div>
         </Card>
 
         <Card className="profile-dashboard-actions">
-          <CardBody className="profile-card-body">
+          <div className="profile-card-body">
             <div className="profile-section-heading">
               <i className="fas fa-shield-alt" aria-hidden="true" />
               <div>
@@ -693,22 +693,22 @@ const Profile = () => {
                 </span>
                 <i className="fas fa-chevron-right" aria-hidden="true" />
               </Button>
-              <div
-                className="profile-quick-action-btn profile-action-biometric"
-                role="group"
-                aria-disabled="true"
-                aria-label="Fingerprint Purchase is available in the mobile app"
-                title="Fingerprint purchase is available in the Kuku Data mobile app"
-              >
-                <span className="profile-action-icon profile-icon-biometric">
-                  <i className="fas fa-fingerprint" aria-hidden="true" />
-                </span>
-                <span className="profile-quick-action-copy">
-                  <strong>Fingerprint Purchase</strong>
-                  <small>Authenticate using biometric ID in the mobile app</small>
-                </span>
-                <span className="profile-bio-switch" aria-hidden="true"><span /></span>
-              </div>
+              {/*<div*/}
+              {/*  className="profile-quick-action-btn profile-action-biometric"*/}
+              {/*  role="group"*/}
+              {/*  aria-disabled="true"*/}
+              {/*  aria-label="Fingerprint Purchase is available in the mobile app"*/}
+              {/*  title="Fingerprint purchase is available in the Kuku Data mobile app"*/}
+              {/*>*/}
+              {/*  <span className="profile-action-icon profile-icon-biometric">*/}
+              {/*    <i className="fas fa-fingerprint" aria-hidden="true" />*/}
+              {/*  </span>*/}
+              {/*  <span className="profile-quick-action-copy">*/}
+              {/*    <strong>Fingerprint Purchase</strong>*/}
+              {/*    <small>Authenticate using biometric ID in the mobile app</small>*/}
+              {/*  </span>*/}
+              {/*  <span className="profile-bio-switch" aria-hidden="true"><span /></span>*/}
+              {/*</div>*/}
               <Button
                 className="profile-quick-action-btn profile-action-logout"
                 onClick={signout}
@@ -718,7 +718,7 @@ const Profile = () => {
                 <i className="fas fa-chevron-right" aria-hidden="true" />
               </Button>
             </div>
-          </CardBody>
+          </div>
         </Card>
       </div>
 

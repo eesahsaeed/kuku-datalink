@@ -465,7 +465,7 @@ function Signup() {
 
   const getStyles = (errorObj) => ({
     border: `1px solid ${errorObj.error ? 'red' : '#ced4da'}`,
-    borderRadius: '4px',
+    borderRadius: '7px',
   });
 
   async function proceed() {
@@ -587,7 +587,9 @@ function Signup() {
                 <i className="fas fa-shield-heart" />
                 Secure onboarding
               </div>
-              <h1>Open your account and get your wallet ready in minutes.</h1>
+              <h1>
+                <span>Open your account</span> and get your wallet ready in minutes.
+              </h1>
               <p>
                 Sign up once, create your transaction PIN, and start using your
                 Paystack virtual account for instant wallet funding.
@@ -606,6 +608,11 @@ function Signup() {
                   Automatic wallet account provisioning after signup
                 </li>
               </ul>
+            </div>
+
+            <div className="auth-mobile-heading">
+              <h1>Create Account</h1>
+              <p>Enter your details to get started</p>
             </div>
 
             <Card className="auth-card">
