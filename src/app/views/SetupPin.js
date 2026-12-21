@@ -47,13 +47,13 @@ function SetupPin() {
     return { Authorization: `Bearer ${currentUser.token}` };
   }, [currentUser?.token]);
 
-  const submitPin = async () => {
-    if (pin.length !== PIN_LENGTH || confirmPin.length !== PIN_LENGTH) {
+  const submitPin = async (completedConfirmPin = confirmPin) => {
+    if (pin.length !== PIN_LENGTH || completedConfirmPin.length !== PIN_LENGTH) {
       toast.error('Enter your 4-digit PIN and confirm it');
       return;
     }
 
-    if (pin !== confirmPin) {
+    if (pin !== completedConfirmPin) {
       toast.error('PIN and confirm PIN do not match');
       return;
     }
@@ -64,7 +64,7 @@ function SetupPin() {
         '/api/authentication/set-pin',
         {
           pin,
-          confirmPin,
+          confirmPin: completedConfirmPin,
         },
         {
           headers: authHeaders,

@@ -35,13 +35,13 @@ function ResetPin() {
     }
   }, [token, navigate]);
 
-  const submitPinReset = async () => {
-    if (pin.length !== 4 || confirmPin.length !== 4) {
+  const submitPinReset = async (completedConfirmPin = confirmPin) => {
+    if (pin.length !== 4 || completedConfirmPin.length !== 4) {
       toast.error('Enter your new 4-digit PIN and confirm it');
       return;
     }
 
-    if (pin !== confirmPin) {
+    if (pin !== completedConfirmPin) {
       toast.error('PIN and confirm PIN do not match');
       return;
     }
@@ -52,7 +52,7 @@ function ResetPin() {
         `/api/authentication/reset-pin/${token}`,
         {
           pin,
-          confirmPin,
+          confirmPin: completedConfirmPin,
         },
         {
           headers: {

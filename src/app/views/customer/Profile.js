@@ -191,17 +191,17 @@ const ChangePinModal = ({ isOpen, toggle, user, onUpdate }) => {
     }
   }, [isOpen]);
 
-  const handleSubmit = async () => {
+  const handleSubmit = async (completedConfirmPin = confirmNewPin) => {
     if (
       currentPin.length !== 4 ||
       newPin.length !== 4 ||
-      confirmNewPin.length !== 4
+      completedConfirmPin.length !== 4
     ) {
       toast.error('Enter all PIN fields with 4 digits each');
       return;
     }
 
-    if (newPin !== confirmNewPin) {
+    if (newPin !== completedConfirmPin) {
       toast.error('New PIN and confirm PIN do not match');
       return;
     }
@@ -214,7 +214,7 @@ const ChangePinModal = ({ isOpen, toggle, user, onUpdate }) => {
         {
           currentPin,
           newPin,
-          confirmNewPin,
+          confirmNewPin: completedConfirmPin,
         },
         {
           headers: { Authorization: `Bearer ${token}` },

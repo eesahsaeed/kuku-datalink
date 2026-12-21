@@ -37,6 +37,11 @@ import {
   normalizePhoneInputValue,
 } from '../../lib/helper';
 
+const passwordEyeIconStyle = {
+  overflow: 'hidden',
+  verticalAlign: '-15px',
+};
+
 function Signup() {
   const navigate = useNavigate();
   const location = useLocation();
@@ -794,9 +799,12 @@ function Signup() {
                         onClick={() => setShowPassword(!showPassword)}
                       >
                         {showPassword ? (
-                          <AiFillEyeInvisible size={22} />
+                          <AiFillEyeInvisible
+                            size={22}
+                            style={passwordEyeIconStyle}
+                          />
                         ) : (
-                          <AiFillEye size={22} />
+                          <AiFillEye size={22} style={passwordEyeIconStyle} />
                         )}
                       </div>
                     </FormGroup>
@@ -844,9 +852,12 @@ function Signup() {
                         }
                       >
                         {showConfirmPassword ? (
-                          <AiFillEyeInvisible size={22} />
+                          <AiFillEyeInvisible
+                            size={22}
+                            style={passwordEyeIconStyle}
+                          />
                         ) : (
-                          <AiFillEye size={22} />
+                          <AiFillEye size={22} style={passwordEyeIconStyle} />
                         )}
                       </div>
                     </FormGroup>

@@ -111,13 +111,13 @@ function ConfirmAccount() {
     }
   };
 
-  const verifyCode = async () => {
+  const verifyCode = async (completedCode = code) => {
     if (!emailAddress.trim()) {
       toast.error('Enter your email address first');
       return;
     }
 
-    if (code.length !== 6) {
+    if (completedCode.length !== 6) {
       toast.error('Enter the 6-digit verification code');
       return;
     }
@@ -128,7 +128,7 @@ function ConfirmAccount() {
         '/api/authentication/verify-email-code',
         {
           emailAddress: emailAddress.trim().toLowerCase(),
-          code,
+          code: completedCode,
         },
         {
           timeout: networkTimeout,

@@ -1,4 +1,4 @@
-import React, { forwardRef, useImperativeHandle, useRef } from 'react';
+import React, { forwardRef, useEffect, useImperativeHandle, useRef } from 'react';
 import { OTPInput, REGEXP_ONLY_DIGITS } from 'input-otp';
 import './PinInput.css';
 
@@ -20,6 +20,12 @@ const PinInput = forwardRef(function PinInput(
   const rootRef = useRef(null);
   const lastCompletedValueRef = useRef('');
   const normalizedValue = String(value || '').replace(/\D/g, '').slice(0, length);
+
+  useEffect(() => {
+    if (normalizedValue.length < length) {
+      lastCompletedValueRef.current = '';
+    }
+  }, [length, normalizedValue]);
 
   useImperativeHandle(ref, () => ({
     focus() {

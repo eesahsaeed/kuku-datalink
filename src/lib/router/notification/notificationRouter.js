@@ -7,6 +7,67 @@ const { authMiddleware } = require('../../middleware/index.js');
 
 const router = express.Router();
 
+router.get('/', authMiddleware, async (req, res) => {
+  try {
+    const userId = req.user.id || req.user._id;
+    const requestedLimit = Number.parseInt(req.query.limit, 10);
+    const limit = Number.isFinite(requestedLimit)
+      ? Math.min(Math.max(requestedLimit, 1), 100)
+      : 20;
+
+    const notifications = await Notification.find({
+      user: userId,
+      $or: [{ expiresAt: null }, { expiresAt: { $gt: new Date() } }],
+    })
+      .sort({ createdAt: -1 })
+      .limit(limit)
+      .lean();
+
+    return res.status(200).json({ success: true, notifications });
+  } catch (err) {
+    console.error('list notifications error:', err);
+    return res.status(500).json({
+      success: false,
+      message: 'Failed to load notifications',
+    });
+  }
+});
+
+router.patch('/:notificationId/read', authMiddleware, async (req, res) => {
+  try {
+    const userId = req.user.id || req.user._id;
+    const { notificationId } = req.params;
+
+    if (!mongoose.Types.ObjectId.isValid(notificationId)) {
+      return res.status(400).json({
+        success: false,
+        message: 'Invalid notification ID',
+      });
+    }
+
+    const notification = await Notification.findOneAndUpdate(
+      { _id: notificationId, user: userId },
+      { $set: { isRead: true, readAt: new Date() } },
+      { new: true }
+    );
+
+    if (!notification) {
+      return res.status(404).json({
+        success: false,
+        message: 'Notification not found',
+      });
+    }
+
+    return res.status(200).json({ success: true, notification });
+  } catch (err) {
+    console.error('mark notification read error:', err);
+    return res.status(500).json({
+      success: false,
+      message: 'Failed to update notification',
+    });
+  }
+});
+
 router.post('/register-device', authMiddleware, async (req, res) => {
   try {
     const { token, platform, deviceName } = req.body;
