@@ -19,6 +19,7 @@ import axios from 'axios';
 
 import { toast } from 'sonner';
 import { networkTimeout, validPassword } from '../../lib/helper';
+import AuthErrorCard from 'components/AuthErrorCard';
 
 function ResetPassword() {
   const { token } = useParams(); // Extract :token from URL
@@ -36,6 +37,7 @@ function ResetPassword() {
     error: false,
     message: '',
   });
+  const [authError, setAuthError] = useState('');
 
   const [showPassword, setShowPassword] = useState(false);
   const [showConfirmPassword, setShowConfirmPassword] = useState(false);
@@ -51,7 +53,10 @@ function ResetPassword() {
 
   const notifySuccess = (message) => toast.success(message);
 
-  const notifyError = (message) => toast.error(message);
+  const notifyError = (message) => {
+    setAuthError(message);
+    toast.error(message);
+  };
   const cameFromLanding =
     new URLSearchParams(location.search).get('fromLanding') === '1';
 
@@ -117,6 +122,7 @@ function ResetPassword() {
 
   const handlePasswordChange = (e) => {
     const value = e.target.value;
+    setAuthError('');
     setPassword(value);
     if (passwordError.error) setPasswordError({ error: false, message: '' });
     if (confirmError.error && value === confirmPassword)
@@ -125,6 +131,7 @@ function ResetPassword() {
 
   const handleConfirmChange = (e) => {
     const value = e.target.value;
+    setAuthError('');
     setConfirmPassword(value);
     if (confirmError.error) setConfirmError({ error: false, message: '' });
   };
@@ -136,6 +143,7 @@ function ResetPassword() {
 
   const submit = async (e) => {
     e.preventDefault();
+    setAuthError('');
 
     setPasswordError({ error: false, message: '' });
     setConfirmError({ error: false, message: '' });
@@ -156,7 +164,14 @@ function ResetPassword() {
       hasError = true;
     }
 
-    if (hasError || !token) return;
+    if (hasError) {
+      notifyError('Please correct the highlighted password errors.');
+      return;
+    }
+    if (!token) {
+      notifyError('This reset link is invalid or has expired.');
+      return;
+    }
 
     if (isValidatingToken || !isTokenValidated) {
       notifyError('This reset link is invalid or has expired.');
@@ -246,6 +261,8 @@ function ResetPassword() {
                   </p>
                 ) : null}
               </div>
+
+              <AuthErrorCard message={authError} />
 
               {isValidatingToken ? (
                 <div className="text-center py-5">

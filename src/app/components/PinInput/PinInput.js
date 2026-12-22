@@ -14,6 +14,10 @@ const PinInput = forwardRef(function PinInput(
     onComplete,
     secure = true,
     error = false,
+    autoFocus = false,
+    disabled = false,
+    ariaLabel = 'PIN',
+    autoComplete = 'one-time-code',
   },
   ref
 ) {
@@ -51,9 +55,11 @@ const PinInput = forwardRef(function PinInput(
   return (
     <div ref={rootRef} className="kuku-pin-input-shell">
       <OTPInput
-        aria-label="PIN"
+        aria-label={ariaLabel}
         aria-invalid={Boolean(error)}
-        autoComplete="one-time-code"
+        autoFocus={autoFocus}
+        autoComplete={autoComplete}
+        disabled={disabled}
         inputMode="numeric"
         maxLength={length}
         pattern={REGEXP_ONLY_DIGITS}

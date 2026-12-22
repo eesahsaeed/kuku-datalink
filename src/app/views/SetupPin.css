@@ -1,0 +1,292 @@
+.setup-pin-shell {
+  display: flex;
+  min-height: 100vh;
+  min-height: 100dvh;
+  align-items: center;
+  justify-content: center;
+  overflow-x: hidden;
+  overflow-y: auto;
+  background:
+    radial-gradient(ellipse at 8% 32%, rgba(219, 234, 254, 0.58), transparent 29%),
+    radial-gradient(ellipse at 92% 78%, rgba(219, 234, 254, 0.48), transparent 26%),
+    #f8fafc;
+}
+
+.setup-pin-shell::before,
+.setup-pin-shell::after {
+  filter: none;
+  opacity: 0.55;
+}
+
+.setup-pin-shell::before {
+  top: 16%;
+  left: -10rem;
+  border: 1px solid rgba(191, 219, 254, 0.35);
+  background: rgba(239, 246, 255, 0.24);
+}
+
+.setup-pin-shell::after {
+  top: auto;
+  right: -9rem;
+  bottom: -10rem;
+  left: auto;
+  border: 1px solid rgba(191, 219, 254, 0.38);
+  background: rgba(239, 246, 255, 0.25);
+}
+
+.setup-pin-container {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  min-height: 100vh;
+  min-height: 100dvh;
+  align-items: center;
+  justify-content: center;
+  padding: 2rem 1.25rem;
+}
+
+.auth-card.setup-pin-card {
+  width: 100%;
+  max-width: 456px;
+  overflow: hidden;
+  border: 1px solid #e2e8f0;
+  border-radius: 18px !important;
+  background: #fff;
+  box-shadow: 0 22px 55px rgba(15, 23, 42, 0.1);
+  backdrop-filter: none;
+}
+
+.setup-pin-card__topbar {
+  display: flex;
+  min-height: 58px;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0.65rem 1.25rem;
+  border-bottom: 1px solid #eef2f7;
+}
+
+.setup-pin-back {
+  display: inline-flex;
+  width: 36px;
+  height: 36px;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  border: 0;
+  border-radius: 10px;
+  background: transparent;
+  color: #334155;
+  font-size: 1.5rem;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.setup-pin-back:hover,
+.setup-pin-back:focus-visible {
+  outline: none;
+  background: #f1f5f9;
+  color: #1d4ed8;
+}
+
+.setup-pin-progress {
+  display: grid;
+  min-width: 82px;
+  gap: 0.3rem;
+  padding: 0.4rem 0.55rem;
+  border: 1px solid #e2e8f0;
+  border-radius: 9px;
+  background: #fff;
+  color: #475569;
+  font-size: 0.67rem;
+  font-weight: 600;
+  line-height: 1;
+}
+
+.setup-pin-progress__track {
+  display: block;
+  height: 4px;
+  overflow: hidden;
+  border-radius: 999px;
+  background: #e2e8f0;
+}
+
+.setup-pin-progress__track > span {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border-radius: inherit;
+  background: #2563eb;
+}
+
+.setup-pin-card .setup-pin-card__body {
+  padding: 1.55rem 1.7rem 1.65rem !important;
+}
+
+.setup-pin-heading {
+  margin-bottom: 1.35rem;
+  text-align: center;
+}
+
+.setup-pin-hero {
+  position: relative;
+  display: grid;
+  width: 68px;
+  height: 68px;
+  place-items: center;
+  margin: 0 auto 0.9rem;
+  border: 1px solid #dbeafe;
+  border-radius: 17px;
+  background: linear-gradient(145deg, #f8fbff, #eaf2ff);
+  color: #2563eb;
+  box-shadow: 0 8px 18px rgba(37, 99, 235, 0.12);
+}
+
+.setup-pin-hero svg {
+  width: 39px;
+  height: 39px;
+}
+
+.setup-pin-sparkle {
+  position: absolute;
+  color: #93c5fd;
+  font-size: 0.85rem;
+  line-height: 1;
+}
+
+.setup-pin-sparkle--one {
+  top: -0.3rem;
+  right: -0.45rem;
+}
+
+.setup-pin-sparkle--two {
+  bottom: 0.2rem;
+  left: -0.5rem;
+  font-size: 0.65rem;
+}
+
+.setup-pin-heading h1 {
+  margin: 0 0 0.35rem;
+  color: #0f172a;
+  font-size: 1.52rem;
+  font-weight: 700;
+  letter-spacing: -0.035em;
+  line-height: 1.2;
+}
+
+.setup-pin-heading p {
+  max-width: 340px;
+  margin: 0 auto;
+  color: #64748b;
+  font-size: 0.86rem;
+  line-height: 1.5;
+}
+
+.setup-pin-fields {
+  display: grid;
+  gap: 0.9rem;
+}
+
+.setup-pin-field__label {
+  margin-bottom: 0.45rem;
+  color: #1e293b;
+  font-size: 0.79rem;
+  font-weight: 650;
+  text-align: center;
+}
+
+.setup-pin-note {
+  margin: 1rem 0 0.8rem;
+  color: #64748b;
+  font-size: 0.67rem;
+  line-height: 1.45;
+  text-align: center;
+}
+
+.setup-pin-card .setup-pin-submit {
+  display: flex;
+  width: 100%;
+  min-height: 43px;
+  align-items: center;
+  justify-content: center;
+  margin: 0;
+  border: 0 !important;
+  border-radius: 9px !important;
+  background: #2563eb !important;
+  box-shadow: 0 7px 14px rgba(37, 99, 235, 0.2);
+  color: #fff !important;
+  font-size: 0.85rem;
+  font-weight: 650;
+  transition: background-color 150ms ease, box-shadow 150ms ease, opacity 150ms ease;
+}
+
+.setup-pin-card .setup-pin-submit:hover:not(:disabled),
+.setup-pin-card .setup-pin-submit:focus-visible:not(:disabled) {
+  outline: none;
+  background: #1d4ed8 !important;
+  box-shadow: 0 8px 16px rgba(37, 99, 235, 0.26);
+}
+
+.setup-pin-card .setup-pin-submit:disabled {
+  cursor: not-allowed;
+  opacity: 0.58;
+  box-shadow: none;
+}
+
+@media (max-width: 639px) {
+  .setup-pin-container {
+    min-height: 100vh;
+    min-height: 100dvh;
+    padding: 1rem 0.75rem;
+  }
+
+  .auth-card.setup-pin-card {
+    max-width: 420px;
+    border-radius: 15px !important;
+  }
+
+  .setup-pin-card__topbar {
+    min-height: 54px;
+    padding: 0.55rem 0.9rem;
+  }
+
+  .setup-pin-card .setup-pin-card__body {
+    padding: 1.2rem 1rem 1.25rem !important;
+  }
+
+  .setup-pin-heading {
+    margin-bottom: 1.1rem;
+  }
+
+  .setup-pin-hero {
+    width: 60px;
+    height: 60px;
+    margin-bottom: 0.75rem;
+    border-radius: 15px;
+  }
+
+  .setup-pin-hero svg {
+    width: 35px;
+    height: 35px;
+  }
+
+  .setup-pin-heading h1 {
+    font-size: 1.35rem;
+  }
+
+  .setup-pin-heading p {
+    max-width: 290px;
+    font-size: 0.8rem;
+  }
+
+  .setup-pin-fields {
+    gap: 0.8rem;
+  }
+
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .setup-pin-card .setup-pin-submit {
+    animation: none;
+    transition: none;
+  }
+}

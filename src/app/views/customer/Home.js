@@ -311,6 +311,22 @@ function Home() {
     [purchaseHash]
   );
 
+  const handleGuestPlanSignIn = useCallback(
+    (plan, duration) => {
+      const planCode = getDataPlanCode(plan);
+      persistDataSelection({
+        network: selectedNetwork,
+        duration,
+        planCode,
+      });
+
+      const returnTo = `${window.location.pathname}${window.location.search}${window.location.hash}`;
+      setPendingAuthRedirect(returnTo);
+      navigate(buildAuthNavigationTarget('/signin', returnTo));
+    },
+    [navigate, persistDataSelection, selectedNetwork]
+  );
+
   useEffect(() => {
     const hashParams = readPurchaseHashParams(purchaseHash);
     const network = String(
@@ -526,28 +542,24 @@ function Home() {
                   <div className={classNames('kuku-network-option kuku-network-mtn', { selected: airtimeOrdata === 'Data' ? selectedNetwork === 'mtn' : selectedAirtimeNetwork === 'MTN' })}>
                     <MTN network={airtimeOrdata === 'Data' ? selectedNetwork : selectedAirtimeNetwork.toLowerCase()} handleNetworkChange={() => airtimeOrdata === 'Data' ? handleNetworkSelect('mtn') : setSelectedAirtimeNetwork('MTN')} isLoading={false} />
                     <span className="kuku-network-label">MTN</span>
-                    {(airtimeOrdata === 'Data' ? selectedNetwork === 'mtn' : selectedAirtimeNetwork === 'MTN') && <span className="kuku-network-selected-check" aria-label="Selected">✓</span>}
                   </div>
                   <div className={classNames('kuku-network-option kuku-network-glo', { selected: airtimeOrdata === 'Data' ? selectedNetwork === 'glo' : selectedAirtimeNetwork === 'GLO' })}>
                     <GLO network={airtimeOrdata === 'Data' ? selectedNetwork : selectedAirtimeNetwork.toLowerCase()} handleNetworkChange={() => airtimeOrdata === 'Data' ? handleNetworkSelect('glo') : setSelectedAirtimeNetwork('GLO')} isLoading={false} />
                     <span className="kuku-network-label">Glo</span>
-                    {(airtimeOrdata === 'Data' ? selectedNetwork === 'glo' : selectedAirtimeNetwork === 'GLO') && <span className="kuku-network-selected-check" aria-label="Selected">✓</span>}
                   </div>
                   <div className={classNames('kuku-network-option kuku-network-airtel', { selected: airtimeOrdata === 'Data' ? selectedNetwork === 'airtel' : selectedAirtimeNetwork === 'AIRTEL' })}>
                     <AIRTEL network={airtimeOrdata === 'Data' ? selectedNetwork : selectedAirtimeNetwork.toLowerCase()} handleNetworkChange={() => airtimeOrdata === 'Data' ? handleNetworkSelect('airtel') : setSelectedAirtimeNetwork('AIRTEL')} isLoading={false} />
                     <span className="kuku-network-label">Airtel</span>
-                    {(airtimeOrdata === 'Data' ? selectedNetwork === 'airtel' : selectedAirtimeNetwork === 'AIRTEL') && <span className="kuku-network-selected-check" aria-label="Selected">✓</span>}
                   </div>
                   <div className={classNames('kuku-network-option kuku-network-9mobile', { selected: airtimeOrdata === 'Data' ? selectedNetwork === '9mobile' : selectedAirtimeNetwork === 'T2MOBILE' })}>
                     <NINEMOBILE network={airtimeOrdata === 'Data' ? selectedNetwork : selectedAirtimeNetwork === 'T2MOBILE' ? '9mobile' : selectedAirtimeNetwork.toLowerCase()} handleNetworkChange={() => airtimeOrdata === 'Data' ? handleNetworkSelect('9mobile') : setSelectedAirtimeNetwork('T2MOBILE')} isLoading={false} />
                     <span className="kuku-network-label">9mobile / T2</span>
-                    {(airtimeOrdata === 'Data' ? selectedNetwork === '9mobile' : selectedAirtimeNetwork === 'T2MOBILE') && <span className="kuku-network-selected-check" aria-label="Selected">✓</span>}
                   </div>
                 </div>
                 {airtimeOrdata === 'Data' ? (
                   <>
                     <div className="kuku-plan-catalog">
-                      <TabbedPane selectedNetwork={selectedNetwork} dataPlans={dataPlans} airtimeOrdata={airtimeOrdata} selectedTabKey={selectedPlanGroup} selectedPlanCode={selectedPlanCode} onSelectedTabChange={handleDurationSelect} onPlanSelect={handlePlanSelect} onPlanDeselect={handlePlanDeselect} />
+                      <TabbedPane selectedNetwork={selectedNetwork} dataPlans={dataPlans} airtimeOrdata={airtimeOrdata} selectedTabKey={selectedPlanGroup} selectedPlanCode={selectedPlanCode} onSelectedTabChange={handleDurationSelect} onPlanSelect={handlePlanSelect} onPlanDeselect={handlePlanDeselect} isAuthenticated={isAuthenticated} onGuestPlanSignIn={handleGuestPlanSignIn} />
                     </div>
                   </>
                 ) : (

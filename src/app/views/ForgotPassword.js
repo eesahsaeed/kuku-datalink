@@ -16,6 +16,7 @@ import axios from 'axios';
 
 import { toast } from 'sonner';
 import { networkTimeout, validEmailAddress } from '../../lib/helper';
+import AuthErrorCard from 'components/AuthErrorCard';
 
 function ForgotPassword() {
   const EMAIL_FOLDER_REMINDER =
@@ -28,6 +29,7 @@ function ForgotPassword() {
     )}. ${EMAIL_FOLDER_REMINDER}`;
   const [emailAddress, setEmailAddress] = useState('');
   const [emailError, setEmailError] = useState({ error: false, message: '' });
+  const [authError, setAuthError] = useState('');
   const [loading, setLoading] = useState(false);
   const [submitted, setSubmitted] = useState(false); // To show success state
   const [successMessage, setSuccessMessage] = useState(
@@ -36,7 +38,10 @@ function ForgotPassword() {
 
   const notifySuccess = (message) => toast.success(message);
 
-  const notifyError = (message) => toast.error(message);
+  const notifyError = (message) => {
+    setAuthError(message);
+    toast.error(message);
+  };
 
   const notifyInfo = (message) => toast.info(message);
 
@@ -52,6 +57,7 @@ function ForgotPassword() {
 
   const handleChange = (e) => {
     const value = e.target.value;
+    setAuthError('');
     setEmailAddress(value);
     // Clear error when user starts typing
     if (emailError.error) {
@@ -69,13 +75,16 @@ function ForgotPassword() {
 
     // Frontend validation
     if (!emailAddress.trim() || !validEmailAddress(emailAddress)) {
+      const message = 'Please enter a valid email address';
       setEmailError({
         error: true,
-        message: 'Please enter a valid email address',
+        message,
       });
+      notifyError(message);
       return;
     }
 
+    setAuthError('');
     setLoading(true);
 
     try {
@@ -157,6 +166,8 @@ function ForgotPassword() {
                   reset your password.
                 </p>
               </div>
+
+              <AuthErrorCard message={authError} />
 
               {!submitted ? (
                 <Form onSubmit={submit}>

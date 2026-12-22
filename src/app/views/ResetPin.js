@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
   Container,
   Card,
@@ -12,6 +12,7 @@ import axios from 'axios';
 import { toast } from 'sonner';
 import Logo from '/img/logo.png';
 import PinBoxes from '../components/PinBoxes/PinBoxes';
+import AuthErrorCard from 'components/AuthErrorCard';
 import { getUser, networkTimeout, updateUser } from '../../lib/helper';
 
 function ResetPin() {
@@ -23,26 +24,33 @@ function ResetPin() {
   const [confirmPin, setConfirmPin] = useState('');
   const [loading, setLoading] = useState(false);
   const [success, setSuccess] = useState(false);
+  const [authError, setAuthError] = useState('');
   const idempotencyKeyRef = useRef(
     globalThis.crypto?.randomUUID?.() ||
       `reset-pin-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`
   );
 
+  const reportError = useCallback((message) => {
+    setAuthError(message);
+    toast.error(message);
+  }, []);
+
   useEffect(() => {
     if (!token) {
-      toast.error('Invalid PIN reset link. Please request a new one.');
+      reportError('Invalid PIN reset link. Please request a new one.');
       navigate('/forgot-pin');
     }
-  }, [token, navigate]);
+  }, [token, navigate, reportError]);
 
   const submitPinReset = async (completedConfirmPin = confirmPin) => {
+    setAuthError('');
     if (pin.length !== 4 || completedConfirmPin.length !== 4) {
-      toast.error('Enter your new 4-digit PIN and confirm it');
+      reportError('Enter your new 4-digit PIN and confirm it');
       return;
     }
 
     if (pin !== completedConfirmPin) {
-      toast.error('PIN and confirm PIN do not match');
+      reportError('PIN and confirm PIN do not match');
       return;
     }
 
@@ -75,7 +83,7 @@ function ResetPin() {
         navigate('/signin');
       }, 1800);
     } catch (error) {
-      toast.error(
+      reportError(
         error.response?.data?.message ||
           'Invalid or expired PIN reset link. Please try again.'
       );
@@ -126,6 +134,8 @@ function ResetPin() {
                 ) : null}
               </div>
 
+              <AuthErrorCard message={authError} />
+
               {success ? (
                 <div className="py-4">
                   <i className="fas fa-check-circle fa-4x text-success mb-4"></i>
@@ -141,7 +151,10 @@ function ResetPin() {
                     <PinBoxes
                       ref={pinRef}
                       value={pin}
-                      onChange={setPin}
+                      onChange={(value) => {
+                        setAuthError('');
+                        setPin(value);
+                      }}
                       disabled={loading}
                       onComplete={() => confirmPinRef.current?.focus()}
                     />
@@ -152,7 +165,10 @@ function ResetPin() {
                     <PinBoxes
                       ref={confirmPinRef}
                       value={confirmPin}
-                      onChange={setConfirmPin}
+                      onChange={(value) => {
+                        setAuthError('');
+                        setConfirmPin(value);
+                      }}
                       disabled={loading}
                       onComplete={submitPinReset}
                     />

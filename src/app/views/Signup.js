@@ -22,6 +22,7 @@ import axios from 'axios';
 import { toast } from 'sonner';
 
 import Loading from 'components/Loading/Loading';
+import AuthErrorCard from 'components/AuthErrorCard';
 import useGoogleTokenClient from 'hooks/useGoogleTokenClient.js';
 
 import {
@@ -98,12 +99,18 @@ function Signup() {
   const [showConfirmPassword, setShowConfirmPassword] = useState(false);
 
   const [loading, setLoading] = useState(false);
+  const [authError, setAuthError] = useState('');
 
   const notifySuccess = (message) => toast.success(message);
 
-  const notifyError = (message) => toast.error(message);
+  const notifyError = (message) => {
+    setAuthError(message);
+    toast.error(message);
+  };
 
-  const notifyWarn = (message) => toast.warning(message);
+  const notifyWarn = (message) => {
+    toast.warning(message);
+  };
 
   const handleGoogleSignupSuccess = (credential) => {
     setLoading(true);
@@ -286,6 +293,7 @@ function Signup() {
 
   function handleChange(event) {
     const { name, value } = event.target;
+    setAuthError('');
 
     // 1. Reset the error state for this specific field immediately
     resetErrorByName(name);
@@ -420,6 +428,7 @@ function Signup() {
       e.preventDefault();
       e.stopPropagation();
     }
+    setAuthError('');
 
     if (googleAuth) {
       await proceed();
@@ -464,7 +473,9 @@ function Signup() {
       }
     } else {
       // This will now show correctly if the frontend validation fails
-      notifyWarn('Please correct the form errors before submitting.');
+      const message = 'Please correct the form errors before submitting.';
+      setAuthError(message);
+      notifyWarn(message);
     }
   }
 
@@ -642,6 +653,8 @@ function Signup() {
                       : 'Use Google or your email to create a secure Kuku Data account.'}
                   </p>
                 </div>
+
+                <AuthErrorCard message={authError} />
 
                 {!googleAuth ? (
                   <>

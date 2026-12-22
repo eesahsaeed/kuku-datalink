@@ -30,6 +30,7 @@ import {
   signin,
 } from '../../lib/helper';
 import Loading from 'components/Loading/Loading';
+import AuthErrorCard from 'components/AuthErrorCard';
 import useGoogleTokenClient from 'hooks/useGoogleTokenClient.js';
 
 function Signin() {
@@ -51,10 +52,14 @@ function Signin() {
 
   const [showPassword, setShowPassword] = useState(false);
   const [loading, setLoading] = useState(false);
+  const [authError, setAuthError] = useState('');
 
   const notifySuccess = (message) => toast.success(message);
 
-  const notifyError = (message) => toast.error(message);
+  const notifyError = (message) => {
+    setAuthError(message);
+    toast.error(message);
+  };
 
   const notifyWarn = (message) => toast.warn(message);
 
@@ -157,6 +162,7 @@ function Signin() {
 
   const handleChange = (e) => {
     const { name, value } = e.target;
+    setAuthError('');
     resetError(name);
 
     if (name === 'emailAddress') {
@@ -186,12 +192,15 @@ function Signin() {
 
   const submit = async (e) => {
     e.preventDefault();
+    setAuthError('');
 
     if (!validEmailAddress(values.emailAddress)) {
+      const message = 'Please enter a valid email address';
       setEmailError({
         error: true,
-        message: 'Please enter a valid email address',
+        message,
       });
+      notifyError(message);
       return;
     }
 
@@ -325,6 +334,8 @@ function Signin() {
                     password.
                   </p>
                 </div>
+
+                <AuthErrorCard message={authError} />
 
                 <div className="mb-3 w-100 google-login-container">
                   <button

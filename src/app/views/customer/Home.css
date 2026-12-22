@@ -66,7 +66,6 @@
 }
 
 .kuku-network-option {
-  position: relative;
   display: flex;
   min-width: 0;
   min-height: 138px;
@@ -74,14 +73,15 @@
   align-items: center;
   justify-content: center;
   padding: 8px;
-  border: 1px solid #dce3ee;
+  border: 1px solid #e2e8f0;
   border-radius: 10px;
   background: #fff;
   box-shadow: 0 2px 5px rgba(28, 47, 82, 0.05);
 }
 
 .kuku-network-option.selected {
-  border: 2px solid var(--kuku-blue);
+  border: 2px solid #2563eb;
+  background: #eff6ff;
   box-shadow: 0 3px 8px rgba(36, 88, 220, 0.12);
 }
 
@@ -154,24 +154,6 @@
   font-size: 12px;
   font-weight: 700;
   line-height: 1.25;
-}
-
-.kuku-network-selected-check {
-  position: absolute;
-  z-index: 2;
-  top: 7px;
-  right: 7px;
-  display: grid;
-  width: 19px;
-  height: 19px;
-  place-items: center;
-  border-radius: 50%;
-  background: var(--kuku-blue);
-  color: #fff;
-  font-size: 11px;
-  font-weight: 800;
-  line-height: 1;
-  pointer-events: none;
 }
 
 .kuku-primary-button {

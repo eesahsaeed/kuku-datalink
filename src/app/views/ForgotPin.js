@@ -15,6 +15,7 @@ import Logo from '/img/logo.png';
 import axios from 'axios';
 import { toast } from 'sonner';
 import { networkTimeout, validEmailAddress } from '../../lib/helper';
+import AuthErrorCard from 'components/AuthErrorCard';
 
 function ForgotPin() {
   const EMAIL_FOLDER_REMINDER =
@@ -27,6 +28,7 @@ function ForgotPin() {
     )}. ${EMAIL_FOLDER_REMINDER}`;
   const [emailAddress, setEmailAddress] = useState('');
   const [emailError, setEmailError] = useState({ error: false, message: '' });
+  const [authError, setAuthError] = useState('');
   const [loading, setLoading] = useState(false);
   const [submitted, setSubmitted] = useState(false);
   const [successMessage, setSuccessMessage] = useState(
@@ -44,6 +46,7 @@ function ForgotPin() {
   }, []);
 
   const handleChange = (event) => {
+    setAuthError('');
     setEmailAddress(event.target.value);
     if (emailError.error) {
       setEmailError({ error: false, message: '' });
@@ -59,13 +62,17 @@ function ForgotPin() {
     event.preventDefault();
 
     if (!emailAddress.trim() || !validEmailAddress(emailAddress)) {
+      const message = 'Please enter a valid email address';
       setEmailError({
         error: true,
-        message: 'Please enter a valid email address',
+        message,
       });
+      setAuthError(message);
+      toast.error(message);
       return;
     }
 
+    setAuthError('');
     setLoading(true);
 
     try {
@@ -87,10 +94,11 @@ function ForgotPin() {
       setSubmitted(true);
       toast.success(finalMessage);
     } catch (error) {
-      toast.error(
+      const message =
         error.response?.data?.message ||
-          'Unable to send PIN reset email right now.'
-      );
+        'Unable to send PIN reset email right now.';
+      setAuthError(message);
+      toast.error(message);
     } finally {
       setLoading(false);
     }
@@ -134,6 +142,8 @@ function ForgotPin() {
                   to reset your 4-digit transaction PIN.
                 </p>
               </div>
+
+              <AuthErrorCard message={authError} />
 
               {!submitted ? (
                 <Form onSubmit={submit}>

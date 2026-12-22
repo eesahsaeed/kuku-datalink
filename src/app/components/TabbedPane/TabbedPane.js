@@ -30,19 +30,29 @@ const getDurationRank = (label = "") => {
 
 const sortDurationKeys = (keys = []) => [...keys].sort((a, b) => getDurationRank(a) - getDurationRank(b));
 
-function sortPlansByLowestVisiblePrice(plans = []) {
+function getPlanSizeInMegabytes(plan = {}) {
+  const sizePattern = /(\d+(?:\.\d+)?)\s*(KB|MB|GB|TB)\b/i;
+  const sizeText = [plan?.data_size, plan?.package_size, plan?.package_name, plan?.name]
+    .map((value) => String(value || '').trim())
+    .find((value) => sizePattern.test(value));
+  const match = sizeText?.match(sizePattern);
+  if (!match) return Number.POSITIVE_INFINITY;
+
+  const amount = Number(match[1]);
+  const multiplier = { KB: 1 / 1024, MB: 1, GB: 1024, TB: 1024 * 1024 }[match[2].toUpperCase()];
+  return amount * multiplier;
+}
+
+function sortPlansByLowestDataSize(plans = []) {
   return [...plans]
     .map((plan, index) => ({
       plan,
       index,
-      amount: resolveVisiblePlanAmount(
-        plan,
-        getDataPlanPricingMeta(plan.package_api_code)
-      ),
+      size: getPlanSizeInMegabytes(plan),
     }))
     .sort((planA, planB) => {
-      if (planA.amount !== planB.amount) {
-        return planA.amount - planB.amount;
+      if (planA.size !== planB.size) {
+        return planA.size - planB.size;
       }
       return planA.index - planB.index;
     })
@@ -61,7 +71,7 @@ function isPlanExcluded(plan = {}) {
 }
 
 function getVisiblePlansForGroup(plans = []) {
-  return sortPlansByLowestVisiblePrice(
+  return sortPlansByLowestDataSize(
     (Array.isArray(plans) ? plans : []).filter((plan) => !isPlanExcluded(plan))
   );
 }
@@ -101,11 +111,9 @@ function getPlanRowDetails(plan = {}, durationLabel = '', selectedNetwork = '') 
     plan?.duration ??
     '';
   const validityText = String(validityValue).trim();
-  const validity = durationLabel || (
-    validityText && validityText.toLowerCase() !== 'validity'
-      ? validityText
-      : ''
-  );
+  const validity = validityText && validityText.toLowerCase() !== 'validity'
+    ? validityText
+    : durationLabel;
   const planName = packageName
     .replace(sizeMatch?.[0] || '', '')
     .replace(/\b(?:daily|weekly|monthly|yearly|annually|validity)\b/gi, '')
@@ -120,6 +128,64 @@ function getPlanRowDetails(plan = {}, durationLabel = '', selectedNetwork = '') 
     ),
     validity: validity || 'Validity',
   };
+}
+
+function formatCompactValidity(value = '') {
+  const normalized = String(value || '').trim().replace(/\s*validity$/i, '').toLowerCase();
+  const knownDurations = { daily: 1, weekly: 7, monthly: 30, yearly: 365, annually: 365, weekend: 2 };
+  const numericValue = normalized.match(/^(\d+(?:\.\d+)?)\s*(days?|d|weeks?|w|months?|mo|years?|y)?$/i);
+  let durationDays = knownDurations[normalized];
+
+  if (numericValue) {
+    const amount = Number(numericValue[1]);
+    const unit = String(numericValue[2] || 'd').toLowerCase();
+    const multiplier = /^(?:week|weeks|w)$/.test(unit)
+      ? 7
+      : /^(?:month|months|mo)$/.test(unit)
+        ? 30
+        : /^(?:year|years|y)$/.test(unit)
+          ? 365
+          : 1;
+    durationDays = amount * multiplier;
+  }
+
+  if (Number.isFinite(durationDays) && durationDays > 0) {
+    const compactDays = Number.isInteger(durationDays) ? durationDays : Number(durationDays.toFixed(1));
+    return `${compactDays}d`;
+  }
+  return 'flex';
+}
+
+const HOME_PLAN_BADGES = [
+  { matches: /\b(?:awuf|awoof|awof)\b/, label: 'AWUF Data', shortLabel: 'AWUF', bg: '#FEF3C7', border: '#FCD34D', text: '#92400E' },
+  { matches: /\b(?:whats\s*app|wa)\b/, label: 'WhatsApp', shortLabel: 'WhatsApp', bg: '#DCFCE7', border: '#86EFAC', text: '#166534' },
+  { matches: /\b(?:you\s*tube|yt)\b/, label: 'YouTube', shortLabel: 'YouTube', bg: '#FEE2E2', border: '#FECACA', text: '#991B1B' },
+  { matches: /\b(?:face\s*book|fb)\b/, label: 'Facebook', shortLabel: 'Facebook', bg: '#DBEAFE', border: '#93C5FD', text: '#1E40AF' },
+  { matches: /\b(?:instagram|insta|ig)\b/, label: 'Instagram', shortLabel: 'Instagram', bg: '#FCE7F3', border: '#F9A8D4', text: '#9D174D' },
+  { matches: /\b(?:tiktok|tik\s+tok|tt)\b/, label: 'TikTok', shortLabel: 'TikTok', bg: '#F3E8FF', border: '#D8B4FE', text: '#6B21A8' },
+  { matches: /\b(?:social media|social plan|social only|social bundle|social data)\b/, label: 'Social Only', shortLabel: 'Social', bg: '#E0E7FF', border: '#A5B4FC', text: '#3730A3' },
+  { matches: /\b(?:all night|night bonus|ngt|nite|night)\b/, label: 'Night Plan', shortLabel: 'Night', bg: '#E0F2FE', border: '#7DD3FC', text: '#075985' },
+  { matches: /\b(?:d[-./\s]*t|data\s+transfer|transfer\s+data)\b/, label: 'Data Transfer', shortLabel: 'Transfer', bg: '#E0F2FE', border: '#7DD3FC', text: '#075985' },
+];
+
+function getHomePlanBadges(plan = {}) {
+  const details = typeof plan === 'string'
+    ? plan
+    : [
+      plan?.package_name,
+      plan?.name,
+      plan?.package_api_code,
+      plan?.packageCode,
+      plan?.package_code,
+      plan?.planCode,
+      plan?.provider_code,
+      plan?.network,
+    ]
+      .filter(Boolean)
+      .join(' ');
+  const name = String(details).replace(/\s+/g, ' ').trim().toLowerCase();
+
+  return HOME_PLAN_BADGES.filter(({ matches, excludes }) => matches.test(name) && !excludes?.test(name));
 }
 
 const groupPlansByDuration = (plans = []) => {
@@ -167,7 +233,7 @@ const groupPlansByDuration = (plans = []) => {
   }
 
   Object.keys(grouped).forEach((bucket) => {
-    grouped[bucket] = sortPlansByLowestVisiblePrice(grouped[bucket]);
+    grouped[bucket] = sortPlansByLowestDataSize(grouped[bucket]);
   });
 
   return grouped;
@@ -203,6 +269,8 @@ export default function TabbedPane({
   onSelectedTabChange,
   onPlanSelect,
   onPlanDeselect,
+  isAuthenticated = true,
+  onGuestPlanSignIn,
 }) {
   const [selectedPlanData, setSelectedPlanData] = React.useState(null);
   const [selectedTabKey, setSelectedTabKey] = React.useState('');
@@ -260,7 +328,7 @@ export default function TabbedPane({
     return null;
   }
 
-  const activePlans = (visiblePlansByKey[activeTabKey] || []).slice(0, 1);
+  const activePlans = visiblePlansByKey[activeTabKey] || [];
 
   return (
     <div className="home-plan-filter" aria-label="Available data plans">
@@ -287,6 +355,7 @@ export default function TabbedPane({
           const pricingMeta = getDataPlanPricingMeta(plan.package_api_code);
           const displayAmount = resolveVisiblePlanAmount(plan, pricingMeta);
           const planDetails = getPlanRowDetails(plan, activeTabKey, selectedNetwork);
+          const planBadges = getHomePlanBadges(plan);
           const isSelected =
             plan.package_api_code === selectedPlanCode ||
             plan.package_code === selectedPlanCode;
@@ -295,11 +364,17 @@ export default function TabbedPane({
             <div
               role="button"
               tabIndex={0}
-              aria-pressed={isSelected}
-              aria-label={`${isSelected ? 'Deselect' : 'Select'} ${planDetails.size} ${planDetails.name} data plan`}
+              aria-pressed={isAuthenticated ? isSelected : undefined}
+              aria-label={isAuthenticated
+                ? `${isSelected ? 'Deselect' : 'Select'} ${planDetails.size} ${planDetails.name} data plan`
+                : `Sign in to purchase ${planDetails.size} ${planDetails.name} data plan`}
               key={`${activeTabKey}-${plan.package_api_code}-${index}`}
               className={`home-data-plan-row${isSelected ? ' selected' : ''}`}
               onClick={() => {
+                if (!isAuthenticated) {
+                  onGuestPlanSignIn?.(plan, activeTabKey);
+                  return;
+                }
                 if (isSelected) {
                   onPlanDeselect?.(plan, activeTabKey);
                   if (!onPlanDeselect) setSelectedPlanData(null);
@@ -322,24 +397,44 @@ export default function TabbedPane({
                   <span className="home-data-plan-name">{planDetails.name}</span>
                   {plan.isNew ? <small>New</small> : null}
                 </div>
-                <div className="home-data-plan-validity">Validity: {planDetails.validity}</div>
+                <div className="home-data-plan-meta">
+                  <span className="home-data-plan-validity" aria-label={`Validity ${planDetails.validity}`}>
+                    <svg className="home-data-plan-validity-icon" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+                      <circle cx="8" cy="8" r="6.25" stroke="currentColor" strokeWidth="1.5" />
+                      <path d="M8 4.5v3.7l2.4 1.4" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
+                    </svg>
+                    <span>{formatCompactValidity(planDetails.validity)}</span>
+                  </span>
+                  {planBadges.length ? (
+                    <>
+                      <span className="home-data-plan-meta-separator" aria-hidden="true">•</span>
+                      <span className="home-data-plan-badges" aria-label="Plan types">
+                        {planBadges.slice(0, 2).map((badge) => (
+                          <span
+                            className="home-data-plan-badge"
+                            key={badge.label}
+                            style={{
+                              backgroundColor: badge.bg,
+                              borderColor: badge.border,
+                              color: badge.text,
+                            }}
+                            title={badge.label}
+                          >
+                            <span className="home-data-plan-badge-label">{badge.shortLabel}</span>
+                          </span>
+                        ))}
+                        {planBadges.length > 2 ? (
+                          <span className="home-data-plan-badges-overflow">+{planBadges.length - 2}</span>
+                        ) : null}
+                      </span>
+                    </>
+                  ) : null}
+                </div>
               </div>
               <div className="home-data-plan-actions">
                 <div className="home-data-plan-price">
                   <strong className="home-data-plan-amount">{formatToNaira(displayAmount)}</strong>
-                  <div className="home-data-plan-payment">One-time payment</div>
                 </div>
-                <span className="home-data-plan-select" aria-hidden="true">
-                  {isSelected ? (
-                    <svg viewBox="0 0 16 16" fill="none" focusable="false">
-                      <path d="m3.5 8.2 2.8 2.8 6.2-6.3" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
-                    </svg>
-                  ) : (
-                    <svg viewBox="0 0 16 16" fill="none" focusable="false">
-                      <path d="M8 3.5v9M3.5 8h9" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
-                    </svg>
-                  )}
-                </span>
               </div>
             </div>
           );
